@@ -1,0 +1,184 @@
+import Link from "next/link";
+import ProductCard from "@/components/ProductCard";
+import { listActiveProducts, listOnSaleProducts } from "@/lib/products";
+import { categories } from "@/data/categories";
+import { storeInfo } from "@/data/store-info";
+
+// Lee la base en cada request: sin esto, Next serviría esta página
+// pre-generada en el build y no vería productos u ofertas nuevas hasta el
+// próximo deploy.
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  const products = listActiveProducts();
+  const featured = products.filter((p) => p.featured).slice(0, 6);
+  const onSale = listOnSaleProducts().slice(0, 6);
+
+  return (
+    <div className="flex flex-col">
+      <section className="relative overflow-hidden border-b border-brand-yellow/10">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(247,198,0,0.12),transparent_45%),radial-gradient(circle_at_80%_0%,rgba(225,29,46,0.18),transparent_40%)]" />
+        <div className="relative mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-16 md:py-24">
+          <span className="rounded-full bg-brand-yellow/10 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-brand-yellow">
+            Kiosco · Almacén · Delivery
+          </span>
+          <h1 className="font-display text-4xl font-extrabold leading-tight text-brand-cream md:text-6xl">
+            Todo lo que buscás, a un{" "}
+            <span className="text-brand-yellow">click</span> de distancia
+          </h1>
+          <p className="max-w-xl text-brand-cream/70 md:text-lg">
+            Golosinas, bebidas, helados, comida, limpieza y descartables.
+            Comprá por menor o por mayor y elegí retirar en el local o recibir
+            tu pedido en tu casa.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href="/productos"
+              className="rounded-full bg-brand-yellow px-6 py-3 font-display font-bold text-brand-ink transition-transform hover:scale-105"
+            >
+              Ver productos
+            </Link>
+            <a
+              href={`https://wa.me/${storeInfo.whatsappNumber}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-full border border-brand-cream/30 px-6 py-3 font-display font-bold text-brand-cream transition-colors hover:border-brand-yellow hover:text-brand-yellow"
+            >
+              Consultar por WhatsApp
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {onSale.length > 0 && (
+        <section className="mx-auto w-full max-w-6xl px-4 py-10">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 font-display text-2xl font-bold text-brand-cream">
+              🔥 Ofertas
+            </h2>
+            <Link
+              href="/ofertas"
+              className="text-sm font-semibold text-brand-red hover:underline"
+            >
+              Ver todas →
+            </Link>
+          </div>
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {onSale.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="mx-auto w-full max-w-6xl px-4 py-10">
+        <h2 className="font-display text-2xl font-bold text-brand-cream">
+          Categorías
+        </h2>
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {categories.map((c) => (
+            <Link
+              key={c.slug}
+              href={`/productos?categoria=${c.slug}`}
+              className="flex flex-col items-center gap-2 rounded-2xl border border-brand-yellow/10 bg-brand-black-soft px-4 py-6 text-center transition-colors hover:border-brand-yellow/40"
+            >
+              <span className="text-3xl">{c.emoji}</span>
+              <span className="text-sm font-semibold text-brand-cream/90">
+                {c.name}
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {featured.length > 0 && (
+        <section className="mx-auto w-full max-w-6xl px-4 py-10">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-2xl font-bold text-brand-cream">
+              Destacados
+            </h2>
+            <Link
+              href="/productos"
+              className="text-sm font-semibold text-brand-yellow hover:underline"
+            >
+              Ver todo →
+            </Link>
+          </div>
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {featured.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section id="mayoristas" className="mx-auto w-full max-w-6xl px-4 py-10">
+        <div className="grid gap-6 rounded-3xl border border-brand-yellow/15 bg-brand-black-soft p-6 md:grid-cols-2 md:p-10">
+          <div>
+            <span className="rounded-full bg-brand-red/20 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-brand-red">
+              Para comercios
+            </span>
+            <h2 className="mt-3 font-display text-2xl font-bold text-brand-cream md:text-3xl">
+              Precios mayoristas por cantidad
+            </h2>
+            <p className="mt-2 text-brand-cream/70">
+              En los productos marcados con precio mayorista, al llegar a la
+              cantidad mínima el precio se actualiza automáticamente en tu
+              carrito. Ideal para kioscos, almacenes y locales de comida.
+            </p>
+          </div>
+          <div className="flex flex-col justify-center gap-3">
+            <Link
+              href="/productos"
+              className="rounded-full bg-brand-yellow px-6 py-3 text-center font-display font-bold text-brand-ink transition-transform hover:scale-105"
+            >
+              Ver catálogo mayorista
+            </Link>
+            <a
+              href={`https://wa.me/${storeInfo.whatsappNumber}?text=${encodeURIComponent(
+                "Hola! Quiero hacer un pedido por mayor."
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-full border border-brand-cream/30 px-6 py-3 text-center font-display font-bold text-brand-cream hover:border-brand-yellow hover:text-brand-yellow"
+            >
+              Hablar con nosotros
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto w-full max-w-6xl px-4 py-10">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="rounded-2xl border border-brand-yellow/10 bg-brand-black-soft p-5">
+            <p className="text-2xl">🏪</p>
+            <h3 className="mt-2 font-display font-bold text-brand-cream">
+              Retiro en el local
+            </h3>
+            <p className="mt-1 text-sm text-brand-cream/60">
+              {storeInfo.address}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-brand-yellow/10 bg-brand-black-soft p-5">
+            <p className="text-2xl">🛵</p>
+            <h3 className="mt-2 font-display font-bold text-brand-cream">
+              Envío a domicilio
+            </h3>
+            <p className="mt-1 text-sm text-brand-cream/60">
+              Elegí envío en el checkout y coordinamos la entrega.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-brand-yellow/10 bg-brand-black-soft p-5">
+            <p className="text-2xl">💳</p>
+            <h3 className="mt-2 font-display font-bold text-brand-cream">
+              Pagá como quieras
+            </h3>
+            <p className="mt-1 text-sm text-brand-cream/60">
+              Mercado Pago, transferencia o efectivo al retirar.
+            </p>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

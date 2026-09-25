@@ -1,0 +1,337 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useCartStore } from "@/lib/cart-store";
+import { formatCurrency, isWholesale, lineTotalFor, unitPriceFor } from "@/lib/price";
+import { storeInfo } from "@/data/store-info";
+import { DeliveryMethod, PaymentMethod, SubstitutionPolicy } from "@/types";
+import { useHydrated } from "@/lib/use-hydrated";
+
+export default function CheckoutPage() {
+  const router = useRouter();
+  const items = useCartStore((s) => s.items);
+  const subtotal = useCartStore((s) => s.subtotal());
+  const clear = useCartStore((s) => s.clear);
+  const mounted = useHydrated();
+
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+  const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>("retiro");
+  const [address, setAddress] = useState("");
+  const [notes, setNotes] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("efectivo");
+  const [substitutionPolicy, setSubstitutionPolicy] =
+    useState<SubstitutionPolicy>("consultar");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const deliveryFee = useMemo(() => {
+    if (deliveryMethod !== "envio") return 0;
+    if (subtotal >= storeInfo.freeDeliveryFrom) return 0;
+    return storeInfo.deliveryFee;
+  }, [deliveryMethod, subtotal]);
+
+  const total = subtotal + deliveryFee;
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+
+    if (items.length === 0) return;
+    if (deliveryMethod === "envio" && address.trim().length < 5) {
+      setError("Ingresá una dirección de entrega válida.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerName,
+          customerPhone,
+          customerEmail: customerEmail || undefined,
+          deliveryMethod,
+          address: deliveryMethod === "envio" ? address : undefined,
+          notes: notes || undefined,
+          paymentMethod,
+          substitutionPolicy,
+          items: items.map((item) => ({
+            productId: item.productId,
+            name: item.name,
+            quantity: item.quantity,
+            unitPrice: unitPriceFor(item),
+            lineTotal: lineTotalFor(item),
+            pricingMode: isWholesale(item) ? "wholesale" : "retail",
+          })),
+          subtotal,
+          deliveryFee,
+          total,
+        }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error ?? "No se pudo crear el pedido.");
+      }
+
+      const data = await res.json();
+      clear();
+
+      if (data.redirectUrl) {
+        window.location.href = data.redirectUrl;
+      } else {
+        router.push(`/pedido/${data.orderId}`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Ocurrió un error.");
+      setSubmitting(false);
+    }
+  }
+
+  if (mounted && items.length === 0) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-20 text-center">
+        <h1 className="font-display text-2xl font-bold text-brand-cream">
+          Tu carrito está vacío
+        </h1>
+        <p className="mt-2 text-brand-cream/60">
+          Agregá productos antes de finalizar un pedido.
+        </p>
+        <Link
+          href="/productos"
+          className="mt-6 inline-block rounded-full bg-brand-yellow px-6 py-3 font-display font-bold text-brand-ink"
+        >
+          Ver productos
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-10">
+      <h1 className="font-display text-3xl font-extrabold text-brand-cream">
+        Finalizar pedido
+      </h1>
+
+      <div className="mt-8 grid gap-8 md:grid-cols-[1.2fr_1fr]">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+          <div>
+            <h2 className="font-display font-bold text-brand-cream">
+              Tus datos
+            </h2>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <input
+                required
+                placeholder="Nombre y apellido"
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                className="rounded-lg border border-brand-yellow/20 bg-brand-black-soft px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none sm:col-span-2"
+              />
+              <input
+                required
+                type="tel"
+                placeholder="Teléfono / WhatsApp"
+                value={customerPhone}
+                onChange={(e) => setCustomerPhone(e.target.value)}
+                className="rounded-lg border border-brand-yellow/20 bg-brand-black-soft px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none"
+              />
+              <input
+                type="email"
+                placeholder="Email (opcional)"
+                value={customerEmail}
+                onChange={(e) => setCustomerEmail(e.target.value)}
+                className="rounded-lg border border-brand-yellow/20 bg-brand-black-soft px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <h2 className="font-display font-bold text-brand-cream">
+              Entrega
+            </h2>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setDeliveryMethod("retiro")}
+                className={`rounded-lg border px-4 py-3 text-left transition-colors ${
+                  deliveryMethod === "retiro"
+                    ? "border-brand-yellow bg-brand-yellow/10"
+                    : "border-brand-yellow/20 bg-brand-black-soft"
+                }`}
+              >
+                <span className="block font-semibold text-brand-cream">
+                  🏪 Retiro en el local
+                </span>
+                <span className="text-xs text-brand-cream/60">
+                  {storeInfo.address}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeliveryMethod("envio")}
+                className={`rounded-lg border px-4 py-3 text-left transition-colors ${
+                  deliveryMethod === "envio"
+                    ? "border-brand-yellow bg-brand-yellow/10"
+                    : "border-brand-yellow/20 bg-brand-black-soft"
+                }`}
+              >
+                <span className="block font-semibold text-brand-cream">
+                  🛵 Envío a domicilio
+                </span>
+                <span className="text-xs text-brand-cream/60">
+                  {formatCurrency(storeInfo.deliveryFee)} · gratis desde{" "}
+                  {formatCurrency(storeInfo.freeDeliveryFrom)}
+                </span>
+              </button>
+            </div>
+
+            {deliveryMethod === "envio" && (
+              <input
+                required
+                placeholder="Dirección completa"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                className="mt-3 w-full rounded-lg border border-brand-yellow/20 bg-brand-black-soft px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none"
+              />
+            )}
+          </div>
+
+          <div>
+            <h2 className="font-display font-bold text-brand-cream">Pago</h2>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              {(
+                [
+                  { value: "efectivo", label: "💵 Efectivo" },
+                  { value: "transferencia", label: "🏦 Transferencia" },
+                  { value: "mercadopago", label: "💳 Mercado Pago" },
+                ] as { value: PaymentMethod; label: string }[]
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setPaymentMethod(opt.value)}
+                  className={`rounded-lg border px-3 py-3 text-sm font-semibold transition-colors ${
+                    paymentMethod === opt.value
+                      ? "border-brand-yellow bg-brand-yellow/10 text-brand-cream"
+                      : "border-brand-yellow/20 bg-brand-black-soft text-brand-cream/70"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            {paymentMethod !== "mercadopago" && (
+              <p className="mt-2 text-xs text-brand-cream/50">
+                Coordinamos el pago por {paymentMethod === "efectivo" ? "efectivo" : "transferencia"} al confirmar el pedido.
+              </p>
+            )}
+          </div>
+
+          <div>
+            <h2 className="font-display font-bold text-brand-cream">
+              Si falta algún producto
+            </h2>
+            <p className="mt-1 text-xs text-brand-cream/50">
+              Puede pasar que algo se haya agotado justo antes de preparar tu
+              pedido. Elegí qué preferís que hagamos en ese caso.
+            </p>
+            <div className="mt-3 flex flex-col gap-2">
+              {(
+                [
+                  {
+                    value: "reemplazar",
+                    label: "🔄 Reemplazarlo a criterio del local",
+                    hint: "Te mandamos algo similar, sin consultarte antes.",
+                  },
+                  {
+                    value: "consultar",
+                    label: "💬 Consultarme por WhatsApp",
+                    hint: "Te escribimos antes de reemplazar cualquier cosa.",
+                  },
+                  {
+                    value: "no_reemplazar",
+                    label: "🚫 No reemplazarlo",
+                    hint: "Lo sacamos del pedido y se descuenta del total.",
+                  },
+                ] as { value: SubstitutionPolicy; label: string; hint: string }[]
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setSubstitutionPolicy(opt.value)}
+                  className={`rounded-lg border px-4 py-3 text-left transition-colors ${
+                    substitutionPolicy === opt.value
+                      ? "border-brand-yellow bg-brand-yellow/10"
+                      : "border-brand-yellow/20 bg-brand-black-soft"
+                  }`}
+                >
+                  <span className="block font-semibold text-brand-cream">
+                    {opt.label}
+                  </span>
+                  <span className="text-xs text-brand-cream/60">
+                    {opt.hint}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <textarea
+            placeholder="Notas para tu pedido (opcional)"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            rows={3}
+            className="rounded-lg border border-brand-yellow/20 bg-brand-black-soft px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none"
+          />
+
+          {error && <p className="text-sm text-brand-red">{error}</p>}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="rounded-full bg-brand-red py-3 font-display font-bold text-white transition-colors hover:bg-brand-red-dark disabled:opacity-60"
+          >
+            {submitting ? "Procesando..." : "Confirmar pedido"}
+          </button>
+        </form>
+
+        <aside className="h-fit rounded-2xl border border-brand-yellow/15 bg-brand-black-soft p-5">
+          <h2 className="font-display font-bold text-brand-cream">
+            Resumen
+          </h2>
+          <ul className="mt-3 flex flex-col gap-2 text-sm">
+            {items.map((item) => (
+              <li key={item.productId} className="flex justify-between gap-2">
+                <span className="text-brand-cream/80">
+                  {item.quantity}× {item.name}
+                </span>
+                <span className="text-brand-cream/60">
+                  {formatCurrency(lineTotalFor(item))}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 space-y-1 border-t border-brand-yellow/10 pt-3 text-sm">
+            <div className="flex justify-between text-brand-cream/70">
+              <span>Subtotal</span>
+              <span>{formatCurrency(subtotal)}</span>
+            </div>
+            <div className="flex justify-between text-brand-cream/70">
+              <span>Envío</span>
+              <span>{deliveryFee === 0 ? "Gratis" : formatCurrency(deliveryFee)}</span>
+            </div>
+            <div className="flex justify-between pt-2 font-display text-lg font-extrabold text-brand-yellow">
+              <span>Total</span>
+              <span>{formatCurrency(total)}</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

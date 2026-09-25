@@ -1,0 +1,184 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getOrder, setOrderPaymentId, setOrderPaymentStatus } from "@/lib/orders";
+import { formatCurrency } from "@/lib/price";
+import { storeInfo } from "@/data/store-info";
+import { substitutionPolicyLabel } from "@/lib/order-labels";
+
+const paymentStatusLabel: Record<string, string> = {
+  paid: "Pagado ✅",
+  pending: "Pendiente de pago ⏳",
+  failed: "Pago rechazado ❌",
+  refunded: "Reintegrado 💸",
+};
+
+const deliveryLabel: Record<string, string> = {
+  retiro: "Retiro en el local",
+  envio: "Envío a domicilio",
+};
+
+const paymentMethodLabel: Record<string, string> = {
+  mercadopago: "Mercado Pago",
+  efectivo: "Efectivo al retirar/recibir",
+  transferencia: "Transferencia bancaria",
+};
+
+export default async function OrderPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{
+    payment_id?: string;
+    collection_id?: string;
+    status?: string;
+    collection_status?: string;
+  }>;
+}) {
+  const { id } = await params;
+  let order = getOrder(id);
+
+  if (!order) {
+    notFound();
+  }
+
+  // Respaldo para cuando el webhook de Mercado Pago no llega (por ejemplo,
+  // en desarrollo local, donde MP no puede alcanzar localhost): al volver
+  // de pagar, la propia URL de redirección trae el payment_id y el estado.
+  if (order.paymentMethod === "mercadopago" && !order.mpPaymentId) {
+    const sp = await searchParams;
+    const paymentId = sp.payment_id ?? sp.collection_id;
+    const mpStatus = sp.status ?? sp.collection_status;
+    if (paymentId) {
+      setOrderPaymentId(order.id, paymentId);
+      if (order.paymentStatus === "pending" && mpStatus) {
+        if (mpStatus === "approved") setOrderPaymentStatus(order.id, "paid");
+        else if (mpStatus === "rejected")
+          setOrderPaymentStatus(order.id, "failed");
+      }
+      order = getOrder(id);
+      if (!order) notFound();
+    }
+  }
+
+  const whatsappMessage = encodeURIComponent(
+    `Hola! Quería confirmar mi pedido #${order.id}.`
+  );
+
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-12">
+      <div className="rounded-3xl border border-brand-yellow/15 bg-brand-black-soft p-6 md:p-8">
+        <p className="text-sm text-brand-cream/60">Pedido</p>
+        <h1 className="font-display text-2xl font-extrabold text-brand-yellow">
+          #{order.id}
+        </h1>
+        <p className="mt-1 text-sm text-brand-cream/70">
+          {paymentStatusLabel[order.paymentStatus]} ·{" "}
+          {paymentMethodLabel[order.paymentMethod]}
+        </p>
+
+        <div className="mt-6 border-t border-brand-yellow/10 pt-4">
+          <h2 className="font-display font-bold text-brand-cream">
+            {deliveryLabel[order.deliveryMethod]}
+          </h2>
+          {order.address && (
+            <p className="text-sm text-brand-cream/70">{order.address}</p>
+          )}
+          {order.deliveryMethod === "retiro" && (
+            <p className="text-sm text-brand-cream/70">{storeInfo.address}</p>
+          )}
+        </div>
+
+        <div className="mt-6 border-t border-brand-yellow/10 pt-4">
+          <h2 className="font-display font-bold text-brand-cream">
+            Detalle
+          </h2>
+          <ul className="mt-2 flex flex-col gap-2 text-sm">
+            {order.items.map((item) => (
+              <li key={item.productId} className="flex justify-between gap-2">
+                <span
+                  className={
+                    item.refunded
+                      ? "text-brand-cream/40 line-through"
+                      : "text-brand-cream/80"
+                  }
+                >
+                  {item.quantity}× {item.name}
+                  {item.pricingMode === "wholesale" && (
+                    <span className="ml-1 text-xs text-brand-yellow">
+                      (mayorista)
+                    </span>
+                  )}
+                  {item.refunded && (
+                    <span className="ml-1 text-xs text-green-400 light:text-green-700">
+                      (reintegrado)
+                    </span>
+                  )}
+                </span>
+                <span className="text-brand-cream/60">
+                  {formatCurrency(item.lineTotal)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 space-y-1 border-t border-brand-yellow/10 pt-3 text-sm">
+            <div className="flex justify-between text-brand-cream/70">
+              <span>Subtotal</span>
+              <span>{formatCurrency(order.subtotal)}</span>
+            </div>
+            <div className="flex justify-between text-brand-cream/70">
+              <span>Envío</span>
+              <span>
+                {order.deliveryFee === 0
+                  ? "Gratis"
+                  : formatCurrency(order.deliveryFee)}
+              </span>
+            </div>
+            <div className="flex justify-between pt-2 font-display text-lg font-extrabold text-brand-yellow">
+              <span>Total</span>
+              <span>{formatCurrency(order.total)}</span>
+            </div>
+            {order.refundedAmount > 0 && (
+              <>
+                <div className="flex justify-between text-green-400 light:text-green-700">
+                  <span>Reintegrado</span>
+                  <span>−{formatCurrency(order.refundedAmount)}</span>
+                </div>
+                <div className="flex justify-between font-semibold text-brand-cream">
+                  <span>Total pagado</span>
+                  <span>{formatCurrency(order.total - order.refundedAmount)}</span>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-6 border-t border-brand-yellow/10 pt-4">
+          <h2 className="font-display font-bold text-brand-cream">
+            Si falta algún producto
+          </h2>
+          <p className="text-sm text-brand-cream/70">
+            {substitutionPolicyLabel[order.substitutionPolicy]}
+          </p>
+        </div>
+
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <a
+            href={`https://wa.me/${storeInfo.whatsappNumber}?text=${whatsappMessage}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex-1 rounded-full bg-[#25D366] py-3 text-center font-display font-bold text-brand-ink"
+          >
+            Avisar por WhatsApp
+          </a>
+          <Link
+            href="/productos"
+            className="flex-1 rounded-full border border-brand-yellow/30 py-3 text-center font-display font-bold text-brand-cream hover:border-brand-yellow"
+          >
+            Seguir comprando
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}

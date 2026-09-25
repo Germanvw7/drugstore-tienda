@@ -1,0 +1,96 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import Logo from "@/components/Logo";
+import CartButton from "@/components/CartButton";
+import ThemeToggle from "@/components/ThemeToggle";
+import CategoryMegaMenu from "@/components/CategoryMegaMenu";
+import { categories } from "@/data/categories";
+import { Product } from "@/types";
+
+const navLinks = [
+  { href: "/", label: "Inicio" },
+  { href: "/productos", label: "Productos" },
+  { href: "/#mayoristas", label: "Mayoristas" },
+  { href: "/#contacto", label: "Contacto" },
+];
+
+export default function Header({ products }: { products: Product[] }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-brand-yellow/20 bg-brand-black/95 backdrop-blur">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+        <Logo />
+
+        <nav className="hidden items-center gap-6 md:flex">
+          <CategoryMegaMenu products={products} />
+          {navLinks.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className="text-sm font-semibold uppercase tracking-wide text-brand-cream/90 transition-colors hover:text-brand-yellow"
+            >
+              {link.label}
+            </Link>
+          ))}
+          <Link
+            href="/ofertas"
+            className="text-sm font-extrabold uppercase tracking-wide text-brand-red transition-colors hover:text-brand-red-dark"
+          >
+            🔥 Ofertas
+          </Link>
+        </nav>
+
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <CartButton />
+          <button
+            aria-label="Abrir menú"
+            onClick={() => setMenuOpen((v) => !v)}
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-brand-yellow/30 text-brand-yellow md:hidden"
+          >
+            {menuOpen ? "✕" : "☰"}
+          </button>
+        </div>
+      </div>
+
+      {menuOpen && (
+        <div className="border-t border-brand-yellow/20 bg-brand-black md:hidden">
+          <nav className="flex flex-col gap-1 px-4 py-3">
+            <Link
+              href="/ofertas"
+              onClick={() => setMenuOpen(false)}
+              className="rounded px-2 py-2 text-sm font-extrabold uppercase tracking-wide text-brand-red hover:bg-brand-red/10"
+            >
+              🔥 Ofertas
+            </Link>
+            {navLinks.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                onClick={() => setMenuOpen(false)}
+                className="rounded px-2 py-2 text-sm font-semibold uppercase tracking-wide text-brand-cream/90 hover:bg-brand-yellow/10 hover:text-brand-yellow"
+              >
+                {link.label}
+              </Link>
+            ))}
+            <div className="mt-2 flex flex-wrap gap-2 border-t border-brand-yellow/10 pt-3">
+              {categories.map((c) => (
+                <Link
+                  key={c.slug}
+                  href={`/productos?categoria=${c.slug}`}
+                  onClick={() => setMenuOpen(false)}
+                  className="rounded-full bg-brand-black-soft px-3 py-1 text-xs text-brand-cream/80"
+                >
+                  {c.emoji} {c.name}
+                </Link>
+              ))}
+            </div>
+          </nav>
+        </div>
+      )}
+    </header>
+  );
+}

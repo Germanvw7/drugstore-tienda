@@ -1,0 +1,264 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { categories } from "@/data/categories";
+import { Product } from "@/types";
+
+export default function ProductForm({ product }: { product?: Product }) {
+  const router = useRouter();
+  const isEdit = Boolean(product);
+
+  const [name, setName] = useState(product?.name ?? "");
+  const [category, setCategory] = useState(product?.category ?? categories[0].slug);
+  const [description, setDescription] = useState(product?.description ?? "");
+  const [unit, setUnit] = useState(product?.unit ?? "unidad");
+  const [retailPrice, setRetailPrice] = useState(
+    product ? String(product.retailPrice) : ""
+  );
+  const [wholesalePrice, setWholesalePrice] = useState(
+    product?.wholesalePrice !== undefined ? String(product.wholesalePrice) : ""
+  );
+  const [wholesaleMinQty, setWholesaleMinQty] = useState(
+    product?.wholesaleMinQty !== undefined ? String(product.wholesaleMinQty) : ""
+  );
+  const [featured, setFeatured] = useState(product?.featured ?? false);
+  const [onSale, setOnSale] = useState(product?.onSale ?? false);
+  const [originalPrice, setOriginalPrice] = useState(
+    product?.originalPrice !== undefined ? String(product.originalPrice) : ""
+  );
+  const [active, setActive] = useState(product?.active ?? true);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmitting(true);
+    setError(null);
+
+    const payload = {
+      name,
+      category,
+      description,
+      unit,
+      retailPrice: Number(retailPrice),
+      wholesalePrice: wholesalePrice === "" ? undefined : Number(wholesalePrice),
+      wholesaleMinQty:
+        wholesaleMinQty === "" ? undefined : Number(wholesaleMinQty),
+      featured,
+      onSale,
+      originalPrice: originalPrice === "" ? undefined : Number(originalPrice),
+      active,
+    };
+
+    try {
+      const res = await fetch(
+        isEdit ? `/api/admin/products/${product!.id}` : "/api/admin/products",
+        {
+          method: isEdit ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error ?? "No se pudo guardar el producto.");
+      }
+
+      router.push("/admin/productos");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Ocurrió un error.");
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="flex max-w-xl flex-col gap-4 rounded-2xl border border-brand-yellow/15 bg-brand-black-soft p-6"
+    >
+      <div>
+        <label className="mb-1 block text-sm font-semibold text-brand-cream/80">
+          Nombre
+        </label>
+        <input
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="w-full rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream focus:border-brand-yellow focus:outline-none"
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="mb-1 block text-sm font-semibold text-brand-cream/80">
+            Categoría
+          </label>
+          <select
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            className="w-full rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream focus:border-brand-yellow focus:outline-none"
+          >
+            {categories.map((c) => (
+              <option key={c.slug} value={c.slug}>
+                {c.emoji} {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="mb-1 block text-sm font-semibold text-brand-cream/80">
+            Unidad
+          </label>
+          <input
+            value={unit}
+            onChange={(e) => setUnit(e.target.value)}
+            placeholder="unidad, kg, pack x6..."
+            className="w-full rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label className="mb-1 block text-sm font-semibold text-brand-cream/80">
+          Descripción
+        </label>
+        <textarea
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          rows={2}
+          className="w-full rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream focus:border-brand-yellow focus:outline-none"
+        />
+      </div>
+
+      <div className="grid grid-cols-3 gap-4">
+        <div>
+          <label className="mb-1 block text-sm font-semibold text-brand-cream/80">
+            Precio minorista
+          </label>
+          <input
+            required
+            type="number"
+            min={0}
+            step="0.01"
+            value={retailPrice}
+            onChange={(e) => setRetailPrice(e.target.value)}
+            className="w-full rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream focus:border-brand-yellow focus:outline-none"
+          />
+        </div>
+        <div>
+          <label className="mb-1 block text-sm font-semibold text-brand-cream/80">
+            Precio mayorista
+          </label>
+          <input
+            type="number"
+            min={0}
+            step="0.01"
+            value={wholesalePrice}
+            onChange={(e) => setWholesalePrice(e.target.value)}
+            placeholder="Opcional"
+            className="w-full rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none"
+          />
+        </div>
+        <div>
+          <label className="mb-1 block text-sm font-semibold text-brand-cream/80">
+            Cant. mínima mayorista
+          </label>
+          <input
+            type="number"
+            min={1}
+            step="1"
+            value={wholesaleMinQty}
+            onChange={(e) => setWholesaleMinQty(e.target.value)}
+            placeholder="Opcional"
+            className="w-full rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-brand-red/30 bg-brand-red/5 p-4">
+        <label className="flex items-center gap-2 text-sm font-semibold text-brand-cream">
+          <input
+            type="checkbox"
+            checked={onSale}
+            onChange={(e) => setOnSale(e.target.checked)}
+            className="h-4 w-4 accent-brand-red"
+          />
+          🔥 Marcar como oferta
+        </label>
+        <p className="mt-1 text-xs text-brand-cream/50">
+          Aparece en la página de Ofertas y en el bloque de ofertas del
+          Inicio. Si cargás un precio anterior, se muestra tachado junto al
+          descuento.
+        </p>
+        <div className="mt-3 max-w-[220px]">
+          <label className="mb-1 block text-sm font-semibold text-brand-cream/80">
+            Precio anterior
+          </label>
+          <input
+            type="number"
+            min={0}
+            step="0.01"
+            value={originalPrice}
+            onChange={(e) => setOriginalPrice(e.target.value)}
+            placeholder="Opcional"
+            className="w-full rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none"
+          />
+          {originalPrice !== "" &&
+            Number(originalPrice) > Number(retailPrice || 0) &&
+            Number(retailPrice) > 0 && (
+              <p className="mt-1 text-xs text-brand-red">
+                {Math.round(
+                  (1 - Number(retailPrice) / Number(originalPrice)) * 100
+                )}
+                % OFF
+              </p>
+            )}
+        </div>
+      </div>
+
+      <div className="flex gap-6">
+        <label className="flex items-center gap-2 text-sm text-brand-cream/80">
+          <input
+            type="checkbox"
+            checked={featured}
+            onChange={(e) => setFeatured(e.target.checked)}
+            className="h-4 w-4 accent-brand-yellow"
+          />
+          Destacado en Inicio
+        </label>
+        <label className="flex items-center gap-2 text-sm text-brand-cream/80">
+          <input
+            type="checkbox"
+            checked={active}
+            onChange={(e) => setActive(e.target.checked)}
+            className="h-4 w-4 accent-brand-yellow"
+          />
+          Visible en la tienda
+        </label>
+      </div>
+
+      {error && <p className="text-sm text-brand-red">{error}</p>}
+
+      <div className="flex gap-3 pt-2">
+        <button
+          type="submit"
+          disabled={submitting}
+          className="rounded-full bg-brand-yellow px-6 py-2.5 font-display font-bold text-brand-ink disabled:opacity-60"
+        >
+          {submitting ? "Guardando..." : isEdit ? "Guardar cambios" : "Crear producto"}
+        </button>
+        <button
+          type="button"
+          onClick={() => router.push("/admin/productos")}
+          className="rounded-full border border-brand-cream/20 px-6 py-2.5 font-semibold text-brand-cream/80 hover:border-brand-cream/40"
+        >
+          Cancelar
+        </button>
+      </div>
+    </form>
+  );
+}

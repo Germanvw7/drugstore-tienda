@@ -1,0 +1,66 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import ThemeToggle from "@/components/ThemeToggle";
+
+export default function AdminNav() {
+  const pathname = usePathname();
+  const router = useRouter();
+
+  if (pathname === "/admin/login") return null;
+
+  async function handleLogout() {
+    await fetch("/api/admin/logout", { method: "POST" });
+    router.push("/admin/login");
+    router.refresh();
+  }
+
+  const links = [
+    { href: "/admin/productos", label: "Productos" },
+    { href: "/admin/pedidos", label: "Pedidos" },
+  ];
+
+  return (
+    <header className="border-b border-brand-yellow/15 bg-brand-black-soft">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+        <div className="flex items-center gap-6">
+          <span className="font-display font-extrabold text-brand-yellow">
+            Panel · Drugstore
+          </span>
+          <nav className="flex gap-4">
+            {links.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={`text-sm font-semibold transition-colors ${
+                  pathname.startsWith(link.href)
+                    ? "text-brand-yellow"
+                    : "text-brand-cream/70 hover:text-brand-cream"
+                }`}
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
+        <div className="flex items-center gap-3">
+          <Link
+            href="/"
+            target="_blank"
+            className="text-sm text-brand-cream/60 hover:text-brand-cream"
+          >
+            Ver tienda ↗
+          </Link>
+          <ThemeToggle />
+          <button
+            onClick={handleLogout}
+            className="rounded-full border border-brand-yellow/30 px-3 py-1.5 text-sm font-semibold text-brand-cream hover:border-brand-yellow hover:text-brand-yellow"
+          >
+            Cerrar sesión
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}
