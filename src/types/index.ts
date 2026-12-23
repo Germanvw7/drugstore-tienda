@@ -4,6 +4,8 @@ export type Category = {
   slug: string;
   name: string;
   emoji: string;
+  /** Fondo claro detrás del dibujo mientras el producto no tenga foto. */
+  tint: string;
 };
 
 export type Product = {

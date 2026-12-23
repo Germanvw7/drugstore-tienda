@@ -1,3 +1,4 @@
+import { ChatIcon } from "@/components/icons";
 import { storeInfo } from "@/data/store-info";
 
 export default function WhatsAppFloatButton() {
@@ -11,9 +12,9 @@ export default function WhatsAppFloatButton() {
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Escribir por WhatsApp"
-      className="fixed bottom-5 right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-2xl shadow-lg transition-transform hover:scale-110"
+      className="fixed bottom-5 right-5 z-30 flex h-13 w-13 items-center justify-center rounded-full bg-[#25D366] text-2xl text-white shadow-lg transition-transform hover:scale-110"
     >
-      💬
+      <ChatIcon />
     </a>
   );
 }

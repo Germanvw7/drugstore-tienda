@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PinIcon } from "@/components/icons";
 import { storeAddress, stores } from "@/data/stores";
 import { useShop } from "@/lib/shop-store";
 
@@ -20,12 +21,13 @@ export default function ShopPicker() {
       <div
         role="group"
         aria-label="Local al que le comprás"
-        className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2 text-sm"
+        className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-2 gap-y-1.5 sm:gap-x-3 px-4 py-2 text-sm"
       >
         {collapsed && (
           <p className="flex w-full items-center justify-between gap-2 text-brand-cream sm:hidden">
-            <span>
-              Comprás en <strong>{storeAddress(storeId)}</strong>
+            <span className="flex items-center gap-1.5">
+              <PinIcon />
+              <strong>{storeAddress(storeId)}</strong>
             </span>
             <button
               type="button"
@@ -52,13 +54,14 @@ export default function ShopPicker() {
               setStoreId(s.id);
               setChanging(false);
             }}
-            className={`rounded-full border px-3 py-1.5 text-sm font-semibold ${collapsed ? "max-sm:hidden" : ""} ${
+            className={`flex min-w-0 flex-1 basis-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-[13px] font-semibold leading-tight sm:flex-none sm:basis-auto sm:rounded-full sm:text-sm ${collapsed ? "max-sm:hidden" : ""} ${
               s.id === storeId
                 ? "border-brand-yellow bg-brand-yellow text-brand-ink"
                 : "border-brand-cream/30 text-brand-cream hover:border-brand-yellow"
             }`}
           >
-            📍 {s.address}
+            <PinIcon />
+            {s.address}
           </button>
         ))}
       </div>

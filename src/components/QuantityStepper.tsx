@@ -11,10 +11,11 @@ export default function QuantityStepper({
   min?: number;
   size?: "sm" | "md";
 }) {
-  const dim = size === "sm" ? "h-7 w-7 text-sm" : "h-9 w-9 text-base";
+  const dim =
+    size === "sm" ? "h-9 w-9 text-base sm:h-8 sm:w-8" : "h-9 w-9 text-base";
 
   return (
-    <div className="inline-flex items-center gap-2">
+    <div className="flex items-center justify-between gap-2">
       <button
         type="button"
         onClick={() => onChange(Math.max(min, quantity - 1))}

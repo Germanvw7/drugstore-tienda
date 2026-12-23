@@ -7,6 +7,7 @@ import CartButton from "@/components/CartButton";
 import ThemeToggle from "@/components/ThemeToggle";
 import CategoryMegaMenu from "@/components/CategoryMegaMenu";
 import SearchForm from "@/components/SearchForm";
+import { CloseIcon, MenuIcon } from "@/components/icons";
 import ShopPicker from "@/components/ShopPicker";
 import { categories } from "@/data/categories";
 import { Product } from "@/types";
@@ -23,7 +24,7 @@ export default function Header({ products }: { products: Product[] }) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-brand-yellow/20 bg-brand-black/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2.5">
         <Logo />
 
         <nav className="hidden items-center gap-6 md:flex">
@@ -53,7 +54,7 @@ export default function Header({ products }: { products: Product[] }) {
             onClick={() => setMenuOpen((v) => !v)}
             className="flex h-10 w-10 items-center justify-center rounded-full border border-brand-yellow/30 text-brand-yellow md:hidden"
           >
-            {menuOpen ? "✕" : "☰"}
+            {menuOpen ? <CloseIcon /> : <MenuIcon />}
           </button>
         </div>
       </div>

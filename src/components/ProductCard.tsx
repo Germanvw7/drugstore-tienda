@@ -33,29 +33,32 @@ export default function ProductCard({ product }: { product: Product }) {
   return (
     <div className="relative flex flex-col overflow-hidden rounded-2xl border border-brand-yellow/15 bg-brand-black-soft transition-shadow hover:border-brand-yellow/40 hover:shadow-[0_0_0_1px_var(--color-brand-yellow)]">
       {showDiscount && (
-        <span className="absolute left-3 top-3 z-10 rounded-full bg-brand-red px-2.5 py-1 text-xs font-extrabold text-white shadow">
+        <span className="absolute left-2 top-2 z-10 rounded-full bg-brand-red px-2.5 py-1 text-xs font-extrabold text-white shadow">
           -{discountPercent}% OFF
         </span>
       )}
       {soldOut && (
-        <span className="absolute right-3 top-3 z-10 rounded-full bg-brand-ink px-2.5 py-1 text-xs font-extrabold text-white shadow">
+        <span className="absolute right-2 top-2 z-10 rounded-full bg-brand-ink px-2.5 py-1 text-xs font-extrabold text-white shadow">
           Sin stock
         </span>
       )}
-      <div className="flex aspect-[4/3] items-center justify-center bg-gradient-to-br from-brand-red/20 via-brand-black-soft to-brand-yellow/10 text-5xl">
-        {category?.emoji ?? "🛍️"}
+      <div
+        className="flex aspect-[4/3] items-center justify-center text-6xl"
+        style={{ backgroundColor: category?.tint ?? "#f3ecdc" }}
+      >
+        <span aria-hidden="true">{category?.emoji ?? "🛍️"}</span>
       </div>
 
-      <div className="flex flex-1 flex-col gap-2 p-4">
+      <div className="flex flex-1 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4">
         {category && (
-          <span className="w-fit rounded-full bg-brand-yellow/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-brand-yellow">
+          <span className="hidden w-fit rounded-full sm:block bg-brand-yellow/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-brand-yellow">
             {category.name}
           </span>
         )}
-        <h3 className="font-display text-base font-bold leading-snug text-brand-cream">
+        <h3 className="font-display text-[15px] font-bold leading-snug sm:text-base text-brand-cream">
           {product.name}
         </h3>
-        <p className="text-sm text-brand-cream/60 line-clamp-2">
+        <p className="line-clamp-2 text-[13px] text-brand-cream/60 sm:text-sm">
           {product.description}
         </p>
 
@@ -91,7 +94,7 @@ export default function ProductCard({ product }: { product: Product }) {
               Sin stock
             </p>
           ) : (
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <QuantityStepper
                 quantity={quantity}
                 onChange={setQuantity}

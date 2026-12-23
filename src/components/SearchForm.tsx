@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { SearchIcon } from "@/components/icons";
 
 export default function SearchForm() {
   const router = useRouter();
@@ -17,21 +18,24 @@ export default function SearchForm() {
     <form
       role="search"
       onSubmit={handleSubmit}
-      className="mx-auto flex max-w-6xl gap-2 px-4 pb-3"
+      className="mx-auto max-w-6xl px-4 pb-2.5"
     >
-      <input
-        type="search"
-        name="buscar"
-        placeholder="¿Qué estás buscando?"
-        aria-label="Buscar productos"
-        className="min-w-0 flex-1 rounded-full border border-brand-yellow/30 bg-brand-black-soft px-4 py-2 text-brand-cream placeholder:text-brand-cream/50 focus:border-brand-yellow focus:outline-none"
-      />
-      <button
-        type="submit"
-        className="rounded-full bg-brand-yellow px-5 py-2 font-display font-bold text-brand-ink"
-      >
-        Buscar
-      </button>
+      <div className="relative">
+        <input
+          type="search"
+          name="buscar"
+          placeholder="¿Qué estás buscando?"
+          aria-label="Buscar productos"
+          className="w-full rounded-full border border-brand-yellow/30 bg-brand-black-soft py-2.5 pl-4 pr-14 text-brand-cream placeholder:text-brand-cream/50 focus:border-brand-yellow focus:outline-none"
+        />
+        <button
+          type="submit"
+          aria-label="Buscar"
+          className="absolute inset-y-1 right-1 flex w-11 items-center justify-center rounded-full bg-brand-yellow text-brand-ink"
+        >
+          <SearchIcon />
+        </button>
+      </div>
     </form>
   );
 }
