@@ -8,7 +8,15 @@ import { StockAlert, StockMovement, StockMovementType } from "@/types";
 export class StockError extends Error {}
 
 /** No alcanza el stock: en el mostrador se puede confirmar igual. */
-export class ShortStockError extends StockError {}
+export class ShortStockError extends StockError {
+  /** `products` va sin cantidades: es lo único que puede ver un cliente. */
+  constructor(
+    message: string,
+    readonly products: string[]
+  ) {
+    super(message);
+  }
+}
 
 type StockRow = { name: string; stock: number | null };
 type Line = { productId: string; quantity: number };
@@ -87,7 +95,7 @@ export async function deductStock(
       .filter((m) => m.storeId === storeId)
       .map((m) => [m.productId, m.net])
   );
-  const missing: string[] = [];
+  const missing: { name: string; detail: string }[] = [];
   for (const [productId, quantity] of wanted) {
     const row = await getStockRow(productId, storeId);
     if (!row || row.stock === null) continue;
@@ -95,18 +103,23 @@ export async function deductStock(
     if (pending <= 0) continue;
     const next = roundQty(row.stock - pending);
     if (next < 0 && !allowNegative) {
-      missing.push(
-        row.stock <= 0
-          ? `${row.name}: sin stock`
-          : `${row.name}: ${row.stock === 1 ? "queda" : "quedan"} ${formatQty(row.stock)}`
-      );
+      missing.push({
+        name: row.name,
+        detail:
+          row.stock <= 0
+            ? "sin stock"
+            : `${row.stock === 1 ? "queda" : "quedan"} ${formatQty(row.stock)}`,
+      });
       continue;
     }
     await applyMovement(productId, storeId, type, row.stock, next, { refId });
   }
 
   if (missing.length > 0) {
-    throw new ShortStockError(`No alcanza el stock. ${missing.join(". ")}.`);
+    throw new ShortStockError(
+      `No alcanza el stock. ${missing.map((m) => `${m.name}: ${m.detail}`).join(". ")}.`,
+      missing.map((m) => m.name)
+    );
   }
 }
 

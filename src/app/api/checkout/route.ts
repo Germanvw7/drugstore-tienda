@@ -5,7 +5,7 @@ import { storeInfo } from "@/data/store-info";
 import { isWholesale, unitPriceFor } from "@/lib/price";
 import { createPreference } from "@/lib/mercadopago";
 import { listActiveProducts } from "@/lib/products";
-import { StockError } from "@/lib/stock";
+import { ShortStockError } from "@/lib/stock";
 import {
   DeliveryMethod,
   Order,
@@ -162,9 +162,12 @@ export async function POST(req: NextRequest) {
       total,
     });
   } catch (err) {
-    if (err instanceof StockError) {
+    // Cuánto queda es solo para el panel: acá no va el mensaje original.
+    if (err instanceof ShortStockError) {
       return NextResponse.json(
-        { error: `${err.message} Ajustá el carrito para seguir.` },
+        {
+          error: `No tenemos la cantidad que pediste de: ${err.products.join(", ")}. Pedí menos o quitalo del carrito para seguir.`,
+        },
         { status: 409 }
       );
     }

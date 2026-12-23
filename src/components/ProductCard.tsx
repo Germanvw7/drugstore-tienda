@@ -6,6 +6,7 @@ import { formatCurrency } from "@/lib/price";
 import { stores } from "@/data/stores";
 import { isSoldOut, useShop } from "@/lib/shop-store";
 import { useCartStore } from "@/lib/cart-store";
+import ProductImage from "@/components/ProductImage";
 import QuantityStepper from "@/components/QuantityStepper";
 import { categories } from "@/data/categories";
 
@@ -42,12 +43,7 @@ export default function ProductCard({ product }: { product: Product }) {
           Sin stock
         </span>
       )}
-      <div
-        className="flex aspect-[4/3] items-center justify-center text-6xl"
-        style={{ backgroundColor: category?.tint ?? "#f3ecdc" }}
-      >
-        <span aria-hidden="true">{category?.emoji ?? "🛍️"}</span>
-      </div>
+      <ProductImage product={product} className="aspect-square text-6xl" />
 
       <div className="flex flex-1 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4">
         {category && (

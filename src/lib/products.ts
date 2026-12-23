@@ -21,6 +21,7 @@ type ProductRow = {
   active: number;
   soldOutAt: string | null;
   alertName: string | null;
+  photoVersion: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -41,6 +42,9 @@ function rowToProduct(row: ProductRow): Product {
     category: row.category,
     description: row.description,
     unit: row.unit,
+    image: row.photoVersion
+      ? `/fotos/${row.id}/${row.photoVersion}`
+      : undefined,
     retailPrice: row.retailPrice,
     wholesalePrice: row.wholesalePrice ?? undefined,
     wholesaleMinQty: row.wholesaleMinQty ?? undefined,
@@ -216,5 +220,6 @@ export async function deleteProduct(id: string): Promise<void> {
   await transaction(async () => {
     await db.run(`DELETE FROM products WHERE id = ?`, [id]);
     await db.run(`DELETE FROM product_stock WHERE productId = ?`, [id]);
+    await db.run(`DELETE FROM product_photos WHERE productId = ?`, [id]);
   });
 }

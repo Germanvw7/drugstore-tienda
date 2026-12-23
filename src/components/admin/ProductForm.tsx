@@ -1,9 +1,11 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { categories } from "@/data/categories";
 import { StoreId, stores } from "@/data/stores";
+import { shrinkPhoto, uploadPhoto } from "@/lib/upload-photo";
 import { Product } from "@/types";
 
 export default function ProductForm({ product }: { product?: Product }) {
@@ -37,8 +39,30 @@ export default function ProductForm({ product }: { product?: Product }) {
     Partial<Record<StoreId, string>>
   >({});
 
+  // undefined = sin cambios, null = quitarla
+  const [photo, setPhoto] = useState<Blob | null | undefined>(undefined);
+  const [preview, setPreview] = useState(product?.image);
+  // Si el producto se creó pero falló la foto, reintentar no crea otro.
+  const [savedId, setSavedId] = useState(product?.id);
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  async function handlePhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const input = e.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    setError(null);
+    try {
+      const small = await shrinkPhoto(file);
+      setPhoto(small);
+      setPreview(URL.createObjectURL(small));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Ocurrió un error.");
+    } finally {
+      input.value = "";
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -70,17 +94,27 @@ export default function ProductForm({ product }: { product?: Product }) {
 
     try {
       const res = await fetch(
-        isEdit ? `/api/admin/products/${product!.id}` : "/api/admin/products",
+        savedId ? `/api/admin/products/${savedId}` : "/api/admin/products",
         {
-          method: isEdit ? "PUT" : "POST",
+          method: savedId ? "PUT" : "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         }
       );
 
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        const data = await res.json().catch(() => null);
         throw new Error(data?.error ?? "No se pudo guardar el producto.");
+      }
+      const id: string = data.product.id;
+      setSavedId(id);
+      if (photo) {
+        await uploadPhoto(id, photo);
+      } else if (photo === null) {
+        const removed = await fetch(`/api/admin/products/${id}/photo`, {
+          method: "DELETE",
+        });
+        if (!removed.ok) throw new Error("No se pudo quitar la foto.");
       }
 
       router.push("/admin/productos");
@@ -106,6 +140,45 @@ export default function ProductForm({ product }: { product?: Product }) {
           onChange={(e) => setName(e.target.value)}
           className="w-full rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream focus:border-brand-yellow focus:outline-none"
         />
+      </div>
+
+      <div className="flex items-center gap-4">
+        <div className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-brand-black text-center text-xs text-brand-cream/50">
+          {preview ? (
+            <Image
+              src={preview}
+              alt="Foto del producto"
+              fill
+              unoptimized
+              className="object-cover"
+            />
+          ) : (
+            "Sin foto"
+          )}
+        </div>
+        <div className="flex flex-col items-start gap-2">
+          <label className="cursor-pointer rounded-full border border-brand-yellow/40 px-4 py-2 text-sm font-semibold text-brand-yellow focus-within:border-brand-yellow">
+            {preview ? "Cambiar foto" : "Agregar foto"}
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handlePhoto}
+              className="sr-only"
+            />
+          </label>
+          {preview && (
+            <button
+              type="button"
+              onClick={() => {
+                setPhoto(null);
+                setPreview(undefined);
+              }}
+              className="text-sm text-brand-red"
+            >
+              Quitar foto
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4">

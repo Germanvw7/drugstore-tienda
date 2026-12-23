@@ -15,7 +15,7 @@ export type Product = {
   category: string; // Category["slug"]
   description: string;
   unit: string; // "unidad", "kg", "pack x6", etc.
-  image?: string; // ruta en /public/products, opcional
+  image?: string; // dirección de la foto; sin foto se muestra el dibujo de la categoría
   retailPrice: number;
   wholesalePrice?: number;
   wholesaleMinQty?: number;

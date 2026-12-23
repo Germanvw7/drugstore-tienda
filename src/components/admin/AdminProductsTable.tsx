@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
 import { Product } from "@/types";
+import QuickPhotoButton from "@/components/admin/QuickPhotoButton";
 import QuickPriceForm from "@/components/admin/QuickPriceForm";
 import { formatCurrency } from "@/lib/price";
 import { categories } from "@/data/categories";
@@ -76,7 +77,17 @@ export default function AdminProductsTable({
 
   return (
     <div className="mt-6">
-      {error && <p className="mb-3 text-sm text-brand-red">{error}</p>}
+      <p className="mb-3 text-sm text-brand-cream/60">
+        Tocá el dibujo de un producto para sacarle o elegir la foto.
+      </p>
+      {error && (
+        <p
+          role="alert"
+          className="sticky top-2 z-10 mb-3 rounded-lg bg-brand-red px-3 py-2 text-sm font-semibold text-white"
+        >
+          {error}
+        </p>
+      )}
       <div className="scrollbar-thin overflow-x-auto rounded-2xl border border-brand-yellow/15">
         <table className="w-full max-md:block md:min-w-[720px] text-left text-sm">
           <thead className="max-md:hidden bg-brand-black-soft text-brand-cream/60">
@@ -100,19 +111,26 @@ export default function AdminProductsTable({
                   }`}
                 >
                   <td className="px-4 py-3 max-md:w-full max-md:py-1">
-                    <p className="font-semibold text-brand-cream">{p.name}</p>
-                    <span className="flex gap-2">
-                      {p.featured && (
-                        <span className="text-xs text-brand-yellow">
-                          Destacado
+                    <div className="flex items-center gap-3">
+                      <QuickPhotoButton product={p} onError={setError} />
+                      <div>
+                        <p className="font-semibold text-brand-cream">
+                          {p.name}
+                        </p>
+                        <span className="flex gap-2">
+                          {p.featured && (
+                            <span className="text-xs text-brand-yellow">
+                              Destacado
+                            </span>
+                          )}
+                          {p.onSale && (
+                            <span className="text-xs text-brand-red">
+                              🔥 Oferta
+                            </span>
+                          )}
                         </span>
-                      )}
-                      {p.onSale && (
-                        <span className="text-xs text-brand-red">
-                          🔥 Oferta
-                        </span>
-                      )}
-                    </span>
+                      </div>
+                    </div>
                   </td>
                   <td className="px-4 py-3 max-md:py-1 text-brand-cream/70">
                     {category
