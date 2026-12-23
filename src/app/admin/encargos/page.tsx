@@ -23,10 +23,10 @@ export default async function AdminEncargosPage() {
       <PurchaseForm
         key={storeId}
         storeId={storeId}
-        products={listStoreProducts(storeId)}
-        suppliers={listSuppliers()}
+        products={await listStoreProducts(storeId)}
+        suppliers={await listSuppliers()}
       />
-      <PurchaseList purchases={listPurchases(storeId)} />
+      <PurchaseList purchases={await listPurchases(storeId)} />
     </div>
   );
 }

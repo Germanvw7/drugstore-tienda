@@ -1,4 +1,4 @@
-import { db } from "@/lib/db";
+import { db, transaction } from "@/lib/db";
 import { StoreId } from "@/data/stores";
 import { businessDayRange } from "@/lib/business-day";
 import { isWholesale, unitPriceFor } from "@/lib/price";
@@ -26,8 +26,8 @@ function rowToSale(row: SaleRow): Sale {
   };
 }
 
-export function getSale(id: string): Sale | undefined {
-  const row = db.prepare(`SELECT * FROM sales WHERE id = ?`).get(id) as
+export async function getSale(id: string): Promise<Sale | undefined> {
+  const row = (await db.get(`SELECT * FROM sales WHERE id = ?`, [id])) as
     | SaleRow
     | undefined;
   return row ? rowToSale(row) : undefined;
@@ -37,82 +37,81 @@ export function getSale(id: string): Sale | undefined {
  * Registra una venta de mostrador con los precios de la base. El id lo genera
  * la pantalla: si el mismo envío llega dos veces, no se registra de nuevo.
  */
-export function createSale(
+export async function createSale(
   id: string,
   storeId: StoreId,
   lines: { productId: string; quantity: number }[],
   allowNegative: boolean
-): Sale {
-  return db
-    .transaction(() => {
-      const existing = getSale(id);
-      if (existing) return existing;
+): Promise<Sale> {
+  return transaction(async () => {
+    const existing = await getSale(id);
+    if (existing) return existing;
 
-      const items: SaleItem[] = lines.map(({ productId, quantity }) => {
-        const product = getAdminProduct(productId);
-        if (!product) {
-          throw new StockError("Uno de los productos ya no existe.");
-        }
-        if (product.retailPrice <= 0) {
-          throw new StockError(
-            `${product.name} no tiene precio. Cargalo en Productos antes de venderlo.`
-          );
-        }
-        const priced = {
-          quantity,
-          unitPriceRetail: product.retailPrice,
-          unitPriceWholesale: product.wholesalePrice,
-          wholesaleMinQty: product.wholesaleMinQty,
-        };
-        const unitPrice = unitPriceFor(priced);
-        return {
-          productId,
-          name: product.name,
-          section: product.section,
-          quantity,
-          unitPrice,
-          lineTotal: Math.round(unitPrice * quantity * 100) / 100,
-          pricingMode: isWholesale(priced) ? "wholesale" : "retail",
-        };
+    const items: SaleItem[] = [];
+    for (const { productId, quantity } of lines) {
+      const product = await getAdminProduct(productId);
+      if (!product) {
+        throw new StockError("Uno de los productos ya no existe.");
+      }
+      if (product.retailPrice <= 0) {
+        throw new StockError(
+          `${product.name} no tiene precio. Cargalo en Productos antes de venderlo.`
+        );
+      }
+      const priced = {
+        quantity,
+        unitPriceRetail: product.retailPrice,
+        unitPriceWholesale: product.wholesalePrice,
+        wholesaleMinQty: product.wholesaleMinQty,
+      };
+      const unitPrice = unitPriceFor(priced);
+      items.push({
+        productId,
+        name: product.name,
+        section: product.section,
+        quantity,
+        unitPrice,
+        lineTotal: Math.round(unitPrice * quantity * 100) / 100,
+        pricingMode: isWholesale(priced) ? "wholesale" : "retail",
       });
+    }
 
-      deductStock("venta", id, storeId, lines, { allowNegative });
-      db.prepare(
-        `INSERT INTO sales (id, storeId, createdAt, itemsJson, total) VALUES (?, ?, ?, ?, ?)`
-      ).run(
+    await deductStock("venta", id, storeId, lines, { allowNegative });
+    await db.run(
+      `INSERT INTO sales (id, storeId, createdAt, itemsJson, total) VALUES (?, ?, ?, ?, ?)`,
+      [
         id,
         storeId,
         new Date().toISOString(),
         JSON.stringify(items),
-        items.reduce((sum, i) => sum + i.lineTotal, 0)
-      );
-      return getSale(id) as Sale;
-    })
-    .immediate();
+        items.reduce((sum, i) => sum + i.lineTotal, 0),
+      ]
+    );
+    return (await getSale(id)) as Sale;
+  });
 }
 
 /** Anula la venta y devuelve su stock. Anular dos veces no hace nada más. */
-export function voidSale(id: string): Sale | undefined {
-  return db
-    .transaction(() => {
-      const { changes } = db
-        .prepare(
-          `UPDATE sales SET voidedAt = ? WHERE id = ? AND voidedAt IS NULL`
-        )
-        .run(new Date().toISOString(), id);
-      if (changes > 0) restoreStock("venta_anulada", id);
-      return getSale(id);
-    })
-    .immediate();
+export async function voidSale(id: string): Promise<Sale | undefined> {
+  return transaction(async () => {
+    const changes = await db.run(
+      `UPDATE sales SET voidedAt = ? WHERE id = ? AND voidedAt IS NULL`,
+      [new Date().toISOString(), id]
+    );
+    if (changes > 0) await restoreStock("venta_anulada", id);
+    return await getSale(id);
+  });
 }
 
-export function listSalesOfDay(storeId: StoreId, day: string): Sale[] {
-  const rows = db
-    .prepare(
-      `SELECT * FROM sales WHERE storeId = ? AND createdAt >= ? AND createdAt < ?
-       ORDER BY createdAt DESC`
-    )
-    .all(storeId, ...businessDayRange(day)) as SaleRow[];
+export async function listSalesOfDay(
+  storeId: StoreId,
+  day: string
+): Promise<Sale[]> {
+  const rows = (await db.all(
+    `SELECT * FROM sales WHERE storeId = ? AND createdAt >= ? AND createdAt < ?
+       ORDER BY createdAt DESC`,
+    [storeId, ...businessDayRange(day)]
+  )) as SaleRow[];
   return rows.map(rowToSale);
 }
 

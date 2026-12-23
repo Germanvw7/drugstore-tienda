@@ -1,4 +1,9 @@
-import { MercadoPagoConfig, Preference, Payment, PaymentRefund } from "mercadopago";
+import {
+  MercadoPagoConfig,
+  Preference,
+  Payment,
+  PaymentRefund,
+} from "mercadopago";
 import { Order } from "@/types";
 
 function getClient() {

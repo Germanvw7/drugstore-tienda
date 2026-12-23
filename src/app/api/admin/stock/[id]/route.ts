@@ -13,7 +13,7 @@ function badRequest(error: string) {
 /** Ingreso de mercadería o corrección por conteo. */
 export async function POST(req: NextRequest, { params }: Context) {
   const { id } = await params;
-  if (!getAdminProduct(id)) {
+  if (!(await getAdminProduct(id))) {
     return NextResponse.json({ error: "No encontrado." }, { status: 404 });
   }
 
@@ -30,12 +30,12 @@ export async function POST(req: NextRequest, { params }: Context) {
       const quantity = parseQty(body.quantity, "positive");
       if (quantity === null)
         return badRequest("Ingresá una cantidad mayor a cero.");
-      addIncoming(id, storeId, quantity, note);
+      await addIncoming(id, storeId, quantity, note);
     } else if (body?.type === "conteo") {
       const quantity = parseQty(body.quantity, "zero");
       if (quantity === null)
         return badRequest("Ingresá la cantidad que contaste.");
-      setCount(id, storeId, quantity, note);
+      await setCount(id, storeId, quantity, note);
     } else {
       return badRequest("Movimiento inválido.");
     }
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest, { params }: Context) {
 /** Mínimo para la alerta y cómo nombrar el producto en el aviso. */
 export async function PATCH(req: NextRequest, { params }: Context) {
   const { id } = await params;
-  if (!getAdminProduct(id)) {
+  if (!(await getAdminProduct(id))) {
     return NextResponse.json({ error: "No encontrado." }, { status: 404 });
   }
 
@@ -72,6 +72,6 @@ export async function PATCH(req: NextRequest, { params }: Context) {
       ? body.alertName.trim().slice(0, 80)
       : null;
 
-  setStockAlert(id, body.storeId, minStock, alertName);
+  await setStockAlert(id, body.storeId, minStock, alertName);
   return NextResponse.json({ ok: true });
 }

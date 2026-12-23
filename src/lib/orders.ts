@@ -1,5 +1,5 @@
 import { nanoid } from "nanoid";
-import { db } from "@/lib/db";
+import { db, transaction } from "@/lib/db";
 import { StoreId } from "@/data/stores";
 import { deductStock, restoreStock } from "@/lib/stock";
 import {
@@ -29,7 +29,7 @@ type CreateOrderInput = {
   total: number;
 };
 
-export function createOrder(input: CreateOrderInput): Order {
+export async function createOrder(input: CreateOrderInput): Promise<Order> {
   const order: Order = {
     id: nanoid(10),
     createdAt: new Date().toISOString(),
@@ -40,8 +40,13 @@ export function createOrder(input: CreateOrderInput): Order {
     ...input,
   };
 
-  const insert = db.prepare(
-    `INSERT INTO orders (
+  // El pedido y el descuento de stock entran juntos o no entra ninguno.
+  await transaction(async () => {
+    await deductStock("pedido", order.id, input.storeId, order.items, {
+      allowNegative: false,
+    });
+    await db.run(
+      `INSERT INTO orders (
       id, createdAt, customerName, customerPhone, customerEmail,
       deliveryMethod, address, notes, paymentMethod, paymentStatus, status,
       substitutionPolicy, itemsJson, subtotal, deliveryFee, total,
@@ -49,68 +54,82 @@ export function createOrder(input: CreateOrderInput): Order {
     ) VALUES (@id, @createdAt, @customerName, @customerPhone, @customerEmail,
       @deliveryMethod, @address, @notes, @paymentMethod, @paymentStatus, @status,
       @substitutionPolicy, @itemsJson, @subtotal, @deliveryFee, @total,
-      @mpPreferenceId, @mpPaymentId, @refundsJson, @refundedAmount, @storeId)`
-  );
-
-  // El pedido y el descuento de stock entran juntos o no entra ninguno.
-  db.transaction(() => {
-    deductStock("pedido", order.id, input.storeId, order.items, {
-      allowNegative: false,
-    });
-    insert.run({
-      ...order,
-      customerEmail: order.customerEmail ?? null,
-      address: order.address ?? null,
-      notes: order.notes ?? null,
-      itemsJson: JSON.stringify(order.items),
-      mpPreferenceId: null,
-      mpPaymentId: null,
-      refundsJson: JSON.stringify(order.refunds),
-    });
-  }).immediate();
+      @mpPreferenceId, @mpPaymentId, @refundsJson, @refundedAmount, @storeId)`,
+      {
+        id: order.id,
+        createdAt: order.createdAt,
+        customerName: order.customerName,
+        customerPhone: order.customerPhone,
+        deliveryMethod: order.deliveryMethod,
+        paymentMethod: order.paymentMethod,
+        paymentStatus: order.paymentStatus,
+        status: order.status,
+        substitutionPolicy: order.substitutionPolicy,
+        subtotal: order.subtotal,
+        deliveryFee: order.deliveryFee,
+        total: order.total,
+        refundedAmount: order.refundedAmount,
+        storeId: input.storeId,
+        customerEmail: order.customerEmail ?? null,
+        address: order.address ?? null,
+        notes: order.notes ?? null,
+        itemsJson: JSON.stringify(order.items),
+        mpPreferenceId: null,
+        mpPaymentId: null,
+        refundsJson: JSON.stringify(order.refunds),
+      }
+    );
+  });
 
   return order;
 }
 
-export function setOrderPreference(orderId: string, preferenceId: string) {
-  db.prepare(`UPDATE orders SET mpPreferenceId = ? WHERE id = ?`).run(
+export async function setOrderPreference(
+  orderId: string,
+  preferenceId: string
+) {
+  await db.run(`UPDATE orders SET mpPreferenceId = ? WHERE id = ?`, [
     preferenceId,
-    orderId
+    orderId,
+  ]);
+}
+
+export async function setOrderPaymentId(orderId: string, paymentId: string) {
+  await db.run(
+    `UPDATE orders SET mpPaymentId = ? WHERE id = ? AND mpPaymentId IS NULL`,
+    [paymentId, orderId]
   );
 }
 
-export function setOrderPaymentId(orderId: string, paymentId: string) {
-  db.prepare(
-    `UPDATE orders SET mpPaymentId = ? WHERE id = ? AND mpPaymentId IS NULL`
-  ).run(paymentId, orderId);
-}
-
-export function setOrderPaymentStatus(orderId: string, status: PaymentStatus) {
-  db.prepare(`UPDATE orders SET paymentStatus = ? WHERE id = ?`).run(
+export async function setOrderPaymentStatus(
+  orderId: string,
+  status: PaymentStatus
+) {
+  await db.run(`UPDATE orders SET paymentStatus = ? WHERE id = ?`, [
     status,
-    orderId
-  );
+    orderId,
+  ]);
 }
 
-export function setOrderStatus(orderId: string, status: OrderStatus) {
-  db.transaction(() => {
-    const order = getOrder(orderId);
+export async function setOrderStatus(orderId: string, status: OrderStatus) {
+  await transaction(async () => {
+    const order = await getOrder(orderId);
     if (!order || order.status === status) return;
-    db.prepare(`UPDATE orders SET status = ? WHERE id = ?`).run(
+    await db.run(`UPDATE orders SET status = ? WHERE id = ?`, [
       status,
-      orderId
-    );
+      orderId,
+    ]);
 
     if (status === "cancelado") {
-      restoreStock("pedido_cancelado", orderId);
+      await restoreStock("pedido_cancelado", orderId);
     } else if (order.status === "cancelado" && order.storeId) {
       // Se reactivó un pedido cancelado: la mercadería vuelve a salir. Lo
       // decide el local, así que no se frena aunque el sistema marque menos.
-      deductStock("pedido", orderId, order.storeId, order.items, {
+      await deductStock("pedido", orderId, order.storeId, order.items, {
         allowNegative: true,
       });
     }
-  }).immediate();
+  });
 }
 
 /**
@@ -119,7 +138,7 @@ export function setOrderStatus(orderId: string, status: OrderStatus) {
  * total, pasa el pago a "refunded". No llama a Mercado Pago — eso lo hace
  * quien invoca esta función antes de registrar el resultado.
  */
-export function addOrderRefund(
+export async function addOrderRefund(
   orderId: string,
   refund: {
     itemProductId: string;
@@ -127,8 +146,8 @@ export function addOrderRefund(
     amount: number;
     mpRefundId?: string;
   }
-): Order {
-  const order = getOrder(orderId);
+): Promise<Order> {
+  const order = await getOrder(orderId);
   if (!order) throw new Error("Pedido no encontrado.");
 
   const items = order.items.map((item) =>
@@ -146,39 +165,40 @@ export function addOrderRefund(
   const paymentStatus: PaymentStatus =
     refundedAmount >= order.total - 0.01 ? "refunded" : order.paymentStatus;
 
-  db.prepare(
-    `UPDATE orders SET itemsJson = ?, refundsJson = ?, refundedAmount = ?, paymentStatus = ? WHERE id = ?`
-  ).run(
-    JSON.stringify(items),
-    JSON.stringify(refunds),
-    refundedAmount,
-    paymentStatus,
-    orderId
+  await db.run(
+    `UPDATE orders SET itemsJson = ?, refundsJson = ?, refundedAmount = ?, paymentStatus = ? WHERE id = ?`,
+    [
+      JSON.stringify(items),
+      JSON.stringify(refunds),
+      refundedAmount,
+      paymentStatus,
+      orderId,
+    ]
   );
 
-  return getOrder(orderId) as Order;
+  return (await getOrder(orderId)) as Order;
 }
 
-export function getOrderByPreferenceId(
+export async function getOrderByPreferenceId(
   preferenceId: string
-): Order | undefined {
-  const row = db
-    .prepare(`SELECT * FROM orders WHERE mpPreferenceId = ?`)
-    .get(preferenceId) as RawOrderRow | undefined;
+): Promise<Order | undefined> {
+  const row = (await db.get(`SELECT * FROM orders WHERE mpPreferenceId = ?`, [
+    preferenceId,
+  ])) as RawOrderRow | undefined;
   return row ? rowToOrder(row) : undefined;
 }
 
-export function getOrder(id: string): Order | undefined {
-  const row = db.prepare(`SELECT * FROM orders WHERE id = ?`).get(id) as
+export async function getOrder(id: string): Promise<Order | undefined> {
+  const row = (await db.get(`SELECT * FROM orders WHERE id = ?`, [id])) as
     | RawOrderRow
     | undefined;
   return row ? rowToOrder(row) : undefined;
 }
 
-export function listOrders(): Order[] {
-  const rows = db
-    .prepare(`SELECT * FROM orders ORDER BY createdAt DESC`)
-    .all() as RawOrderRow[];
+export async function listOrders(): Promise<Order[]> {
+  const rows = (await db.all(
+    `SELECT * FROM orders ORDER BY createdAt DESC`
+  )) as RawOrderRow[];
   return rows.map(rowToOrder);
 }
 

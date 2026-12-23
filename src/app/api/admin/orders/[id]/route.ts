@@ -21,7 +21,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const order = getOrder(id);
+  const order = await getOrder(id);
   if (!order) {
     return NextResponse.json({ error: "No encontrado." }, { status: 404 });
   }
@@ -33,7 +33,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const order = getOrder(id);
+  const order = await getOrder(id);
   if (!order) {
     return NextResponse.json({ error: "No encontrado." }, { status: 404 });
   }
@@ -52,7 +52,7 @@ export async function PATCH(
     if (!VALID_STATUSES.includes(status as OrderStatus)) {
       return NextResponse.json({ error: "Estado inválido." }, { status: 400 });
     }
-    setOrderStatus(id, status as OrderStatus);
+    await setOrderStatus(id, status as OrderStatus);
   }
 
   if (paymentStatus !== undefined) {
@@ -62,8 +62,8 @@ export async function PATCH(
         { status: 400 }
       );
     }
-    setOrderPaymentStatus(id, paymentStatus as PaymentStatus);
+    await setOrderPaymentStatus(id, paymentStatus as PaymentStatus);
   }
 
-  return NextResponse.json({ order: getOrder(id) });
+  return NextResponse.json({ order: await getOrder(id) });
 }

@@ -31,9 +31,9 @@ export async function POST(req: NextRequest) {
           : payment.status === "rejected"
             ? "failed"
             : "pending";
-      setOrderPaymentStatus(orderId, status);
+      await setOrderPaymentStatus(orderId, status);
       if (payment.id) {
-        setOrderPaymentId(orderId, String(payment.id));
+        await setOrderPaymentId(orderId, String(payment.id));
       }
     }
   } catch (err) {

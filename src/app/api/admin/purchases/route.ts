@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const purchase = createPurchase({
+    const purchase = await createPurchase({
       storeId: body.storeId,
       supplier,
       note:

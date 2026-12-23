@@ -11,9 +11,9 @@ import { storeInfo } from "@/data/store-info";
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const products = listActiveProducts();
+  const products = await listActiveProducts();
   const featured = products.filter((p) => p.featured).slice(0, 6);
-  const onSale = listOnSaleProducts().slice(0, 6);
+  const onSale = (await listOnSaleProducts()).slice(0, 6);
 
   return (
     <div className="flex flex-col">

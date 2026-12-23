@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createOrder, setOrderPreference, setOrderStatus } from "@/lib/orders";
 import { isStoreId, StoreId } from "@/data/stores";
+import { storeInfo } from "@/data/store-info";
+import { isWholesale, unitPriceFor } from "@/lib/price";
 import { createPreference } from "@/lib/mercadopago";
-import { getProductById } from "@/lib/products";
+import { listActiveProducts } from "@/lib/products";
 import { StockError } from "@/lib/stock";
 import {
   DeliveryMethod,
@@ -29,8 +31,6 @@ type CheckoutBody = {
   paymentMethod: PaymentMethod;
   substitutionPolicy: SubstitutionPolicy;
   items: OrderItem[];
-  subtotal: number;
-  deliveryFee: number;
   total: number;
 };
 
@@ -72,9 +72,8 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
-  const unavailable = body.items.filter(
-    (i) => !getProductById(String(i.productId))?.active
-  );
+  const catalog = new Map((await listActiveProducts()).map((p) => [p.id, p]));
+  const unavailable = body.items.filter((i) => !catalog.has(i.productId));
   if (unavailable.length > 0) {
     return NextResponse.json(
       {
@@ -98,9 +97,56 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Los importes salen de la base, no de lo que manda el navegador. El
+  // mayorista se calcula sobre la cantidad total de cada producto.
+  const quantities = new Map<string, number>();
+  for (const { productId, quantity } of body.items) {
+    quantities.set(productId, (quantities.get(productId) ?? 0) + quantity);
+  }
+  const items: OrderItem[] = [...quantities].map(([productId, quantity]) => {
+    const product = catalog.get(productId)!;
+    const priced = {
+      quantity,
+      unitPriceRetail: product.retailPrice,
+      unitPriceWholesale: product.wholesalePrice,
+      wholesaleMinQty: product.wholesaleMinQty,
+    };
+    const unitPrice = unitPriceFor(priced);
+    return {
+      productId,
+      name: product.name,
+      quantity,
+      unitPrice,
+      lineTotal: unitPrice * quantity,
+      pricingMode: isWholesale(priced) ? "wholesale" : "retail",
+    };
+  });
+  const subtotal = items.reduce((sum, i) => sum + i.lineTotal, 0);
+  const deliveryFee =
+    body.deliveryMethod === "envio" && subtotal < storeInfo.freeDeliveryFrom
+      ? storeInfo.deliveryFee
+      : 0;
+  const total = subtotal + deliveryFee;
+
+  // El carrito puede tener precios viejos: nadie paga un total que no vio.
+  if (!(Math.abs(total - Number(body.total)) < 1)) {
+    const changed = items.filter((item) => {
+      const sent = body.items.find((i) => i.productId === item.productId);
+      return sent?.unitPrice !== item.unitPrice;
+    });
+    return NextResponse.json(
+      {
+        error: `Cambiaron los precios desde que armaste el carrito${
+          changed.length > 0 ? `: ${changed.map((i) => i.name).join(", ")}` : ""
+        }. Quitá esos productos y volvé a agregarlos.`,
+      },
+      { status: 409 }
+    );
+  }
+
   let order: Order;
   try {
-    order = createOrder({
+    order = await createOrder({
       storeId: body.storeId,
       customerName: body.customerName.trim(),
       customerPhone: body.customerPhone.trim(),
@@ -110,10 +156,10 @@ export async function POST(req: NextRequest) {
       notes: body.notes?.trim(),
       paymentMethod: body.paymentMethod,
       substitutionPolicy: body.substitutionPolicy,
-      items: body.items,
-      subtotal: body.subtotal,
-      deliveryFee: body.deliveryFee,
-      total: body.total,
+      items,
+      subtotal,
+      deliveryFee,
+      total,
     });
   } catch (err) {
     if (err instanceof StockError) {
@@ -131,7 +177,7 @@ export async function POST(req: NextRequest) {
         process.env.NEXT_PUBLIC_BASE_URL ?? new URL(req.url).origin;
       const preference = await createPreference(order, baseUrl);
       if (preference.id) {
-        setOrderPreference(order.id, preference.id);
+        await setOrderPreference(order.id, preference.id);
       }
       return NextResponse.json({
         orderId: order.id,
@@ -141,7 +187,7 @@ export async function POST(req: NextRequest) {
       console.error("Error creando preferencia de Mercado Pago", err);
       // El cliente no pudo pagar y va a intentar de nuevo: este pedido se
       // cancela para que no quede reteniendo stock.
-      setOrderStatus(order.id, "cancelado");
+      await setOrderStatus(order.id, "cancelado");
       return NextResponse.json(
         {
           error:

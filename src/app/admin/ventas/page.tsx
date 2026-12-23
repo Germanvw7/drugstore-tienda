@@ -27,7 +27,7 @@ export default async function AdminVentasPage({
   const today = businessDay();
   const day = isValidDay(dia) && dia <= today ? dia : today;
   const isToday = day === today;
-  const sales = listSalesOfDay(storeId, day);
+  const sales = await listSalesOfDay(storeId, day);
   const totals = dayTotals(sales);
 
   const cards = [
@@ -47,7 +47,7 @@ export default async function AdminVentasPage({
         <SaleRegister
           key={storeId}
           storeId={storeId}
-          products={listStoreProducts(storeId)}
+          products={await listStoreProducts(storeId)}
         />
       )}
 

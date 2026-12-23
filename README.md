@@ -18,8 +18,17 @@ Abrí http://localhost:3000
 ## Panel de administración
 
 Entrá a **`/admin`** con la contraseña que definas en `ADMIN_PASSWORD` (ver
-sección de configuración más abajo). Desde ahí podés:
+sección de configuración más abajo). Es solo para los dueños. Stock, Ventas y
+Encargos se manejan por local, con un selector arriba. Desde ahí podés:
 
+- **Stock**: Mercadería y Descartables por separado. En cada producto podés
+  contar, cargar un ingreso, poner un mínimo y ver el historial. Un producto
+  "sin contar" no es lo mismo que cero: no avisa ni frena ventas. Cuando queda
+  menos del mínimo aparece un aviso en todo el panel.
+- **Ventas**: ventas del mostrador, con precio mayorista automático y totales
+  del día por sección. Anular una venta devuelve el stock. La jornada arranca a
+  la hora de `dayStartsAtHour` en `src/data/store-info.ts`.
+- **Encargos**: pedidos a proveedores. Se suman al stock cuando se reciben.
 - **Productos**: cargar, editar, ocultar (sin borrar) o eliminar productos,
   marcar cuáles aparecen destacados en el Inicio, y marcar cuáles están en
   **oferta** (con un precio anterior opcional para mostrar el descuento
@@ -28,7 +37,9 @@ sección de configuración más abajo). Desde ahí podés:
 - **Pedidos**: ver todos los pedidos que van entrando, con los datos del
   cliente y el detalle de la compra, y actualizar el estado de preparación
   (Nuevo → En preparación → Listo → Entregado) y el estado de pago
-  (marcar como pagado cuando cobrás en efectivo o por transferencia).
+  (marcar como pagado cuando cobrás en efectivo o por transferencia). El
+  pedido descuenta stock al entrar y lo devuelve si se cancela. Reintegrar un
+  producto no mueve el stock.
 - **Reintegros de Mercado Pago**: si al preparar el pedido falta un
   producto y el cliente eligió "no reemplazar" o "consultar" al hacer el
   pedido, desde el detalle del pedido podés tocar "Sin stock: reintegrar"
@@ -56,8 +67,8 @@ menú de categorías, tanto en desktop como en mobile.
 El catálogo con el que arranca la tienda (en
 [`src/data/seed-products.ts`](src/data/seed-products.ts)) se carga una sola
 vez, la primera vez que corre la app, directo a la base de datos. Después de
-eso, todo se administra desde `/admin` — editar ese archivo ya no tiene
-efecto.
+eso, todo se administra desde `/admin`. Los productos sin precio quedan
+ocultos en la tienda hasta que se les carga uno.
 
 ## Configurar variables de entorno
 
@@ -121,29 +132,35 @@ Pago — la app no puede hacerlo por vos sin ese dato.
 > dentro de su app, pero no es una factura fiscal. Si en algún momento
 > necesitás facturación electrónica (AFIP), es una integración aparte.
 
+## Los dos locales
+
+Están en [`src/data/stores.ts`](src/data/stores.ts). El cliente elige por
+dirección a cuál le compra. Se puede cambiar la dirección, pero no el `id`:
+es lo que relaciona el stock, las ventas y los pedidos con cada local.
+
+## Instalar en el celular
+
+La tienda y el panel se instalan como dos aplicaciones distintas: se abre la
+página (o `/admin`) y se elige "Agregar a pantalla de inicio" en el navegador.
+
 ## Datos
 
-Todo (productos y pedidos) se guarda en una base local de archivo único:
-`data/orders.db` (SQLite). Conviene incluirla en el backup del servidor
-donde publiques la tienda.
+En tu computadora, todo se guarda en `data/orders.db` (SQLite). Publicada, la
+tienda usa [Turso](https://turso.tech), que es compatible: alcanza con definir
+`TURSO_DATABASE_URL` y `TURSO_AUTH_TOKEN`. Las tablas y el catálogo inicial se
+crean solos la primera vez. Los cambios de tablas van en
+[`src/lib/schema.ts`](src/lib/schema.ts), subiendo `SCHEMA_VERSION`.
 
 ## Publicar la tienda
 
-Este proyecto es un sitio Next.js estándar. Se puede publicar gratis en
-[Vercel](https://vercel.com) (el mismo equipo que hace Next.js): conectás el
-repositorio y cargás las variables de entorno (`MP_ACCESS_TOKEN`,
-`NEXT_PUBLIC_BASE_URL`, `ADMIN_PASSWORD`) desde el panel del proyecto.
-
-> Nota: Vercel no tiene disco persistente entre despliegues, así que la base
-> SQLite (`data/orders.db`) no sobrevive a un redeploy ahí. Para producción
-> real conviene un hosting con disco persistente (una VM, un droplet, un
-> contenedor con volumen) o migrar a una base alojada (Turso, Postgres,
-> etc.) más adelante. Para probar y mostrar la tienda, Vercel anda bien.
+En [Vercel](https://vercel.com): conectá el repositorio y cargá las variables
+`TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `ADMIN_PASSWORD`,
+`ADMIN_SESSION_SECRET`, `NEXT_PUBLIC_BASE_URL` y, si cobrás con Mercado Pago,
+`MP_ACCESS_TOKEN`. Vercel no conserva archivos entre despliegues, así que sin
+las variables de Turso la tienda muestra un error en vez de perder datos.
 
 ## Pendiente / ideas para más adelante
 
 - Fotos reales de los productos (hoy se muestra un ícono por categoría).
 - Cálculo de envío por zona en vez de tarifa fija.
-- Base de datos alojada (en vez de SQLite local) si se publica en un
-  hosting sin disco persistente.
 - Facturación electrónica (AFIP), si en algún momento la necesitás.

@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isStoreId, StoreId } from "@/data/stores";
-import { db } from "@/lib/db";
+import { transaction } from "@/lib/db";
 import { parseQty } from "@/lib/quantity";
 import { setCount } from "@/lib/stock";
 import { createProduct, listProducts } from "@/lib/products";
 import { parseProductInput } from "@/lib/validate-product";
 
 export async function GET() {
-  return NextResponse.json({ products: listProducts() });
+  return NextResponse.json({ products: await listProducts() });
 }
 
 export async function POST(req: NextRequest) {
@@ -35,12 +35,12 @@ export async function POST(req: NextRequest) {
     counts.push({ storeId: c.storeId, quantity });
   }
 
-  const product = db.transaction(() => {
-    const created = createProduct(input);
+  const product = await transaction(async () => {
+    const created = await createProduct(input);
     for (const c of counts) {
-      setCount(created.id, c.storeId, c.quantity, "Cantidad inicial");
+      await setCount(created.id, c.storeId, c.quantity, "Cantidad inicial");
     }
     return created;
-  })();
+  });
   return NextResponse.json({ product }, { status: 201 });
 }

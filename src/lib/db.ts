@@ -1,148 +1,141 @@
-import Database from "better-sqlite3";
-import path from "path";
-import { seedProducts } from "@/data/seed-products";
+import { AsyncLocalStorage } from "node:async_hooks";
+import path from "node:path";
+import {
+  Client,
+  createClient,
+  InValue,
+  ResultSet,
+  Transaction,
+} from "@libsql/client";
+import { migrate } from "@/lib/schema";
 
-const dbPath = path.join(process.cwd(), "data", "orders.db");
+/** Valores que se pueden pasar a una consulta: por posición o por nombre. */
+type Args = InValue[] | Record<string, InValue>;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const globalForDb = globalThis as any;
+export type Db = {
+  all<T>(sql: string, args?: Args): Promise<T[]>;
+  get<T>(sql: string, args?: Args): Promise<T | undefined>;
+  /** Devuelve cuántas filas cambió. */
+  run(sql: string, args?: Args): Promise<number>;
+};
 
-export const db: Database.Database =
-  globalForDb.__drugstoreDb ?? new Database(dbPath);
+type Connection = {
+  client: Client;
+  ready?: Promise<void>;
+  queue: Promise<unknown>;
+};
 
-if (process.env.NODE_ENV !== "production") {
-  globalForDb.__drugstoreDb = db;
-}
+// En desarrollo Next recarga los módulos: la conexión se guarda aparte para no
+// abrir una nueva en cada cambio.
+const globalForDb = globalThis as { __drugstoreDb?: Connection };
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS orders (
-    id TEXT PRIMARY KEY,
-    createdAt TEXT NOT NULL,
-    customerName TEXT NOT NULL,
-    customerPhone TEXT NOT NULL,
-    customerEmail TEXT,
-    deliveryMethod TEXT NOT NULL,
-    address TEXT,
-    notes TEXT,
-    paymentMethod TEXT NOT NULL,
-    paymentStatus TEXT NOT NULL,
-    itemsJson TEXT NOT NULL,
-    subtotal REAL NOT NULL,
-    deliveryFee REAL NOT NULL,
-    total REAL NOT NULL,
-    mpPreferenceId TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS products (
-    id TEXT PRIMARY KEY,
-    slug TEXT NOT NULL UNIQUE,
-    name TEXT NOT NULL,
-    category TEXT NOT NULL,
-    description TEXT NOT NULL DEFAULT '',
-    unit TEXT NOT NULL DEFAULT 'unidad',
-    retailPrice REAL NOT NULL,
-    wholesalePrice REAL,
-    wholesaleMinQty INTEGER,
-    featured INTEGER NOT NULL DEFAULT 0,
-    onSale INTEGER NOT NULL DEFAULT 0,
-    originalPrice REAL,
-    active INTEGER NOT NULL DEFAULT 1,
-    createdAt TEXT NOT NULL,
-    updatedAt TEXT NOT NULL
-  );
-`);
-
-db.exec(`
-  -- Sin fila, o con stock NULL = "sin contar" en ese local. No es cero.
-  CREATE TABLE IF NOT EXISTS product_stock (
-    productId TEXT NOT NULL,
-    storeId TEXT NOT NULL,
-    stock REAL,
-    minStock REAL,
-    PRIMARY KEY (productId, storeId)
-  );
-
-  CREATE TABLE IF NOT EXISTS stock_movements (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    productId TEXT NOT NULL,
-    storeId TEXT NOT NULL,
-    createdAt TEXT NOT NULL,
-    type TEXT NOT NULL,
-    delta REAL NOT NULL,
-    stockAfter REAL NOT NULL,
-    note TEXT,
-    refId TEXT
-  );
-  CREATE INDEX IF NOT EXISTS idx_movements_product ON stock_movements (productId, storeId, id);
-  CREATE INDEX IF NOT EXISTS idx_movements_ref ON stock_movements (refId);
-
-  CREATE TABLE IF NOT EXISTS purchases (
-    id TEXT PRIMARY KEY,
-    createdAt TEXT NOT NULL,
-    storeId TEXT NOT NULL,
-    supplier TEXT NOT NULL,
-    note TEXT,
-    status TEXT NOT NULL,
-    closedAt TEXT,
-    itemsJson TEXT NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS sales (
-    id TEXT PRIMARY KEY,
-    storeId TEXT NOT NULL,
-    createdAt TEXT NOT NULL,
-    itemsJson TEXT NOT NULL,
-    total REAL NOT NULL,
-    voidedAt TEXT
-  );
-  CREATE INDEX IF NOT EXISTS idx_sales_created ON sales (storeId, createdAt);
-`);
-
-// Migraciones livianas: agregan columnas nuevas si la base venía de una
-// versión anterior de la app. Devuelve true si la columna no existía.
-function addColumnIfMissing(table: string, name: string, ddl: string): boolean {
-  const columns = db.prepare(`PRAGMA table_info(${table})`).all() as {
-    name: string;
-  }[];
-  if (columns.some((c) => c.name === name)) return false;
-  db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
-  return true;
-}
-
-// En una transacción inmediata: `next build` abre la base desde varios
-// procesos a la vez y dos podrían querer agregar la misma columna.
-db.transaction(() => {
-  addColumnIfMissing(
-    "orders",
-    "status",
-    `status TEXT NOT NULL DEFAULT 'nuevo'`
-  );
-  addColumnIfMissing(
-    "orders",
-    "substitutionPolicy",
-    `substitutionPolicy TEXT NOT NULL DEFAULT 'consultar'`
-  );
-  addColumnIfMissing("orders", "mpPaymentId", `mpPaymentId TEXT`);
-  addColumnIfMissing(
-    "orders",
-    "refundsJson",
-    `refundsJson TEXT NOT NULL DEFAULT '[]'`
-  );
-  addColumnIfMissing(
-    "orders",
-    "refundedAmount",
-    `refundedAmount REAL NOT NULL DEFAULT 0`
-  );
-  addColumnIfMissing("products", "onSale", `onSale INTEGER NOT NULL DEFAULT 0`);
-  addColumnIfMissing("orders", "storeId", `storeId TEXT`);
-  addColumnIfMissing("products", "originalPrice", `originalPrice REAL`);
-
-  if (addColumnIfMissing("products", "alertName", `alertName TEXT`)) {
-    const setAlertName = db.prepare(
-      `UPDATE products SET alertName = ? WHERE slug = ?`
-    );
-    for (const p of seedProducts) {
-      if (p.alertName) setAlertName.run(p.alertName, p.slug);
-    }
+function openClient(): Client {
+  const url = process.env.TURSO_DATABASE_URL;
+  if (url) {
+    return createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN });
   }
-}).immediate();
+  if (process.env.VERCEL) {
+    // El disco de Vercel no conserva archivos: mejor avisar que perder ventas.
+    throw new Error(
+      "Falta configurar la base alojada: definí TURSO_DATABASE_URL y TURSO_AUTH_TOKEN en Vercel."
+    );
+  }
+  return createClient({
+    url: `file:${path.join(process.cwd(), "data", "orders.db")}`,
+  });
+}
+
+function connection(): Connection {
+  return (globalForDb.__drugstoreDb ??= {
+    client: openClient(),
+    queue: Promise.resolve(),
+  });
+}
+
+const currentTransaction = new AsyncLocalStorage<Transaction>();
+
+function toRows<T>(result: ResultSet): T[] {
+  return result.rows.map(
+    (row) =>
+      Object.fromEntries(result.columns.map((name, i) => [name, row[i]])) as T
+  );
+}
+
+function queries(execute: (sql: string, args: Args) => Promise<ResultSet>): Db {
+  return {
+    all: async <T>(sql: string, args: Args = []) =>
+      toRows<T>(await execute(sql, args)),
+    get: async <T>(sql: string, args: Args = []) =>
+      toRows<T>(await execute(sql, args))[0],
+    run: async (sql, args = []) => (await execute(sql, args)).rowsAffected,
+  };
+}
+
+/** Las escrituras de este proceso van de a una, en orden de llegada. */
+function enqueue<T>(conn: Connection, job: () => Promise<T>): Promise<T> {
+  const result = conn.queue.then(job);
+  conn.queue = result.catch(() => {});
+  return result;
+}
+
+async function runTransaction<T>(
+  conn: Connection,
+  fn: (tx: Transaction) => Promise<T>
+): Promise<T> {
+  const tx = await conn.client.transaction("write");
+  try {
+    const result = await fn(tx);
+    await tx.commit();
+    return result;
+  } finally {
+    // Si no se llegó a confirmar, cerrar deshace todo.
+    tx.close();
+  }
+}
+
+/** Crea o actualiza las tablas una sola vez por proceso. */
+async function readyConnection(): Promise<Connection> {
+  const conn = connection();
+  conn.ready ??= migrate(
+    queries((sql, args) => conn.client.execute({ sql, args })),
+    (fn) =>
+      runTransaction(conn, (tx) =>
+        fn(queries((sql, args) => tx.execute({ sql, args })))
+      )
+  ).catch((err) => {
+    conn.ready = undefined; // se reintenta en el próximo pedido
+    throw err;
+  });
+  await conn.ready;
+  return conn;
+}
+
+async function execute(
+  sql: string,
+  args: Args,
+  isWrite: boolean
+): Promise<ResultSet> {
+  const tx = currentTransaction.getStore();
+  if (tx) return tx.execute({ sql, args });
+  const conn = await readyConnection();
+  const job = () => conn.client.execute({ sql, args });
+  return isWrite ? enqueue(conn, job) : job();
+}
+
+const reads = queries((sql, args) => execute(sql, args, false));
+const writes = queries((sql, args) => execute(sql, args, true));
+
+/** Dentro de `transaction`, todas las consultas usan esa transacción. */
+export const db: Db = { all: reads.all, get: reads.get, run: writes.run };
+
+/**
+ * Ejecuta todo o nada. Desde el principio nadie más puede escribir, así que lo
+ * que se lee adentro no cambia hasta terminar. Se puede anidar.
+ */
+export async function transaction<T>(fn: () => Promise<T>): Promise<T> {
+  if (currentTransaction.getStore()) return fn();
+  const conn = await readyConnection();
+  return enqueue(conn, () =>
+    runTransaction(conn, (tx) => currentTransaction.run(tx, fn))
+  );
+}

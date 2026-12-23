@@ -17,7 +17,7 @@ export default async function AdminStockPage({
   const section: StockSection =
     seccion === "descartables" ? "descartables" : "mercaderia";
   const storeId = await currentAdminStore();
-  const products = listStoreProducts(storeId);
+  const products = await listStoreProducts(storeId);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">

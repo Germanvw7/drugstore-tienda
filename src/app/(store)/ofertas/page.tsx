@@ -4,8 +4,8 @@ import { listOnSaleProducts } from "@/lib/products";
 
 export const dynamic = "force-dynamic";
 
-export default function OfertasPage() {
-  const products = listOnSaleProducts();
+export default async function OfertasPage() {
+  const products = await listOnSaleProducts();
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">

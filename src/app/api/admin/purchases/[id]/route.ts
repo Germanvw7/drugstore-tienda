@@ -11,7 +11,7 @@ export async function PATCH(
   const body = await req.json().catch(() => null);
 
   if (body?.action === "cancelar") {
-    const purchase = cancelPurchase(id);
+    const purchase = await cancelPurchase(id);
     return purchase
       ? NextResponse.json({ purchase })
       : NextResponse.json({ error: "No encontrado." }, { status: 404 });
@@ -31,7 +31,7 @@ export async function PATCH(
     }
     received.set(item.productId, quantity);
   }
-  const result = receivePurchase(id, received);
+  const result = await receivePurchase(id, received);
   return result
     ? NextResponse.json(result)
     : NextResponse.json({ error: "No encontrado." }, { status: 404 });

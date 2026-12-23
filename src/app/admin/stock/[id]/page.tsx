@@ -30,9 +30,9 @@ export default async function StockHistoryPage({
   const { id } = await params;
   const { local } = await searchParams;
   const storeId = isStoreId(local) ? local : await currentAdminStore();
-  const product = listStoreProducts(storeId).find((p) => p.id === id);
+  const product = (await listStoreProducts(storeId)).find((p) => p.id === id);
   if (!product) notFound();
-  const movements = listMovements(id, storeId);
+  const movements = await listMovements(id, storeId);
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10">

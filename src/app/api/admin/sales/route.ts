@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const sale = createSale(
+    const sale = await createSale(
       id,
       body.storeId,
       [...quantities].map(([productId, quantity]) => ({ productId, quantity })),

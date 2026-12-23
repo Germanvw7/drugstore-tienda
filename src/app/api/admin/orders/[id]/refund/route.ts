@@ -7,7 +7,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const order = getOrder(id);
+  const order = await getOrder(id);
   if (!order) {
     return NextResponse.json({ error: "No encontrado." }, { status: 404 });
   }
@@ -59,7 +59,7 @@ export async function POST(
 
   try {
     const result = await refundPayment(order.mpPaymentId, item.lineTotal);
-    const updated = addOrderRefund(id, {
+    const updated = await addOrderRefund(id, {
       itemProductId: item.productId,
       itemName: item.name,
       amount: item.lineTotal,

@@ -9,8 +9,12 @@ import { listActiveProducts } from "@/lib/products";
 // (como el checkout) mostrarían las categorías de ese momento.
 export const dynamic = "force-dynamic";
 
-export default function StoreLayout({ children }: { children: ReactNode }) {
-  const products = listActiveProducts();
+export default async function StoreLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const products = await listActiveProducts();
 
   return (
     <>

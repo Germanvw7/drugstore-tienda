@@ -41,7 +41,7 @@ export default async function OrderPage({
   }>;
 }) {
   const { id } = await params;
-  let order = getOrder(id);
+  let order = await getOrder(id);
 
   if (!order) {
     notFound();
@@ -55,13 +55,14 @@ export default async function OrderPage({
     const paymentId = sp.payment_id ?? sp.collection_id;
     const mpStatus = sp.status ?? sp.collection_status;
     if (paymentId) {
-      setOrderPaymentId(order.id, paymentId);
+      await setOrderPaymentId(order.id, paymentId);
       if (order.paymentStatus === "pending" && mpStatus) {
-        if (mpStatus === "approved") setOrderPaymentStatus(order.id, "paid");
+        if (mpStatus === "approved")
+          await setOrderPaymentStatus(order.id, "paid");
         else if (mpStatus === "rejected")
-          setOrderPaymentStatus(order.id, "failed");
+          await setOrderPaymentStatus(order.id, "failed");
       }
-      order = getOrder(id);
+      order = await getOrder(id);
       if (!order) notFound();
     }
   }

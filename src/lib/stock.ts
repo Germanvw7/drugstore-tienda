@@ -1,4 +1,4 @@
-import { db } from "@/lib/db";
+import { db, transaction } from "@/lib/db";
 import { StoreId } from "@/data/stores";
 import { formatQty, roundQty } from "@/lib/quantity";
 import { sectionOf } from "@/lib/sections";
@@ -13,20 +13,19 @@ export class ShortStockError extends StockError {}
 type StockRow = { name: string; stock: number | null };
 type Line = { productId: string; quantity: number };
 
-function getStockRow(
+async function getStockRow(
   productId: string,
   storeId: StoreId
-): StockRow | undefined {
-  return db
-    .prepare(
-      `SELECT p.name, s.stock FROM products p
+): Promise<StockRow | undefined> {
+  return (await db.get(
+    `SELECT p.name, s.stock FROM products p
        LEFT JOIN product_stock s ON s.productId = p.id AND s.storeId = ?
-       WHERE p.id = ?`
-    )
-    .get(storeId, productId) as StockRow | undefined;
+       WHERE p.id = ?`,
+    [storeId, productId]
+  )) as StockRow | undefined;
 }
 
-function applyMovement(
+async function applyMovement(
   productId: string,
   storeId: StoreId,
   type: StockMovementType,
@@ -34,34 +33,35 @@ function applyMovement(
   next: number,
   extra: { note?: string; refId?: string } = {}
 ) {
-  db.prepare(
+  await db.run(
     `INSERT INTO product_stock (productId, storeId, stock) VALUES (?, ?, ?)
-     ON CONFLICT (productId, storeId) DO UPDATE SET stock = excluded.stock`
-  ).run(productId, storeId, next);
-  db.prepare(
+     ON CONFLICT (productId, storeId) DO UPDATE SET stock = excluded.stock`,
+    [productId, storeId, next]
+  );
+  await db.run(
     `INSERT INTO stock_movements
        (productId, storeId, createdAt, type, delta, stockAfter, note, refId)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    productId,
-    storeId,
-    new Date().toISOString(),
-    type,
-    roundQty(next - previous),
-    next,
-    extra.note ?? null,
-    extra.refId ?? null
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      productId,
+      storeId,
+      new Date().toISOString(),
+      type,
+      roundQty(next - previous),
+      next,
+      extra.note ?? null,
+      extra.refId ?? null,
+    ]
   );
 }
 
 /** Lo que una venta o pedido tiene descontado hoy, por producto (negativo). */
-function netMovements(refId: string) {
-  const rows = db
-    .prepare(
-      `SELECT productId, storeId, SUM(delta) AS net FROM stock_movements
-       WHERE refId = ? GROUP BY productId, storeId`
-    )
-    .all(refId) as { productId: string; storeId: StoreId; net: number }[];
+async function netMovements(refId: string) {
+  const rows = (await db.all(
+    `SELECT productId, storeId, SUM(delta) AS net FROM stock_movements
+       WHERE refId = ? GROUP BY productId, storeId`,
+    [refId]
+  )) as { productId: string; storeId: StoreId; net: number }[];
   return rows.map((r) => ({ ...r, net: roundQty(r.net) }));
 }
 
@@ -70,7 +70,7 @@ function netMovements(refId: string) {
  * se tocan, y lo que esa venta o pedido ya tenga descontado no se repite.
  * Llamar dentro de una transacción.
  */
-export function deductStock(
+export async function deductStock(
   type: "venta" | "pedido",
   refId: string,
   storeId: StoreId,
@@ -83,13 +83,13 @@ export function deductStock(
   }
 
   const net = new Map(
-    netMovements(refId)
+    (await netMovements(refId))
       .filter((m) => m.storeId === storeId)
       .map((m) => [m.productId, m.net])
   );
   const missing: string[] = [];
   for (const [productId, quantity] of wanted) {
-    const row = getStockRow(productId, storeId);
+    const row = await getStockRow(productId, storeId);
     if (!row || row.stock === null) continue;
     const pending = roundQty(quantity + (net.get(productId) ?? 0));
     if (pending <= 0) continue;
@@ -102,7 +102,7 @@ export function deductStock(
       );
       continue;
     }
-    applyMovement(productId, storeId, type, row.stock, next, { refId });
+    await applyMovement(productId, storeId, type, row.stock, next, { refId });
   }
 
   if (missing.length > 0) {
@@ -114,15 +114,15 @@ export function deductStock(
  * Devuelve exactamente lo que esa venta o pedido había descontado. Repetir la
  * llamada no suma de nuevo. Llamar dentro de una transacción.
  */
-export function restoreStock(
+export async function restoreStock(
   type: "venta_anulada" | "pedido_cancelado",
   refId: string
 ) {
-  for (const { productId, storeId, net } of netMovements(refId)) {
+  for (const { productId, storeId, net } of await netMovements(refId)) {
     if (net >= 0) continue;
-    const row = getStockRow(productId, storeId);
+    const row = await getStockRow(productId, storeId);
     if (!row || row.stock === null) continue;
-    applyMovement(
+    await applyMovement(
       productId,
       storeId,
       type,
@@ -135,21 +135,21 @@ export function restoreStock(
   }
 }
 
-export function addIncoming(
+export async function addIncoming(
   productId: string,
   storeId: StoreId,
   quantity: number,
   note?: string
 ) {
-  db.transaction(() => {
-    const row = getStockRow(productId, storeId);
+  await transaction(async () => {
+    const row = await getStockRow(productId, storeId);
     if (!row) throw new StockError("Producto no encontrado.");
     if (row.stock === null) {
       throw new StockError(
         "Este producto está sin contar. Hacé primero un conteo y después cargá los ingresos."
       );
     }
-    applyMovement(
+    await applyMovement(
       productId,
       storeId,
       "ingreso",
@@ -159,23 +159,23 @@ export function addIncoming(
         note,
       }
     );
-  }).immediate();
+  });
 }
 
 /** Fija la cantidad que se contó en el local, haya o no un conteo anterior. */
-export function setCount(
+export async function setCount(
   productId: string,
   storeId: StoreId,
   counted: number,
   note?: string
 ) {
-  db.transaction(() => {
-    const row = getStockRow(productId, storeId);
+  await transaction(async () => {
+    const row = await getStockRow(productId, storeId);
     if (!row) throw new StockError("Producto no encontrado.");
-    applyMovement(productId, storeId, "conteo", row.stock ?? 0, counted, {
+    await applyMovement(productId, storeId, "conteo", row.stock ?? 0, counted, {
       note,
     });
-  }).immediate();
+  });
 }
 
 /**
@@ -183,21 +183,21 @@ export function setCount(
  * se pueden sumar porque no se sabe cuántos había.
  * Llamar dentro de una transacción.
  */
-export function receiveStock(
+export async function receiveStock(
   refId: string,
   storeId: StoreId,
   lines: Line[]
-): string[] {
+): Promise<string[]> {
   const uncounted: string[] = [];
   for (const { productId, quantity } of lines) {
     if (quantity <= 0) continue;
-    const row = getStockRow(productId, storeId);
+    const row = await getStockRow(productId, storeId);
     if (!row) continue;
     if (row.stock === null) {
       uncounted.push(row.name);
       continue;
     }
-    applyMovement(
+    await applyMovement(
       productId,
       storeId,
       "encargo",
@@ -210,38 +210,35 @@ export function receiveStock(
 }
 
 /** El mínimo es de cada local; el nombre en el aviso, del producto. */
-export function setStockAlert(
+export async function setStockAlert(
   productId: string,
   storeId: StoreId,
   minStock: number | null,
   alertName: string | null
 ) {
-  db.transaction(() => {
-    db.prepare(
+  await transaction(async () => {
+    await db.run(
       `INSERT INTO product_stock (productId, storeId, minStock) VALUES (?, ?, ?)
-       ON CONFLICT (productId, storeId) DO UPDATE SET minStock = excluded.minStock`
-    ).run(productId, storeId, minStock);
-    db.prepare(`UPDATE products SET alertName = ? WHERE id = ?`).run(
-      alertName,
-      productId
+       ON CONFLICT (productId, storeId) DO UPDATE SET minStock = excluded.minStock`,
+      [productId, storeId, minStock]
     );
-  }).immediate();
+    await db.run(`UPDATE products SET alertName = ? WHERE id = ?`, [
+      alertName,
+      productId,
+    ]);
+  });
 }
 
-export function listMovements(
+export async function listMovements(
   productId: string,
   storeId: StoreId,
   limit = 200
-): StockMovement[] {
-  const rows = db
-    .prepare(
-      `SELECT * FROM stock_movements WHERE productId = ? AND storeId = ?
-       ORDER BY id DESC LIMIT ?`
-    )
-    .all(productId, storeId, limit) as (Omit<
-    StockMovement,
-    "note" | "refId"
-  > & {
+): Promise<StockMovement[]> {
+  const rows = (await db.all(
+    `SELECT * FROM stock_movements WHERE productId = ? AND storeId = ?
+       ORDER BY id DESC LIMIT ?`,
+    [productId, storeId, limit]
+  )) as (Omit<StockMovement, "note" | "refId"> & {
     note: string | null;
     refId: string | null;
   })[];
@@ -253,23 +250,20 @@ export function listMovements(
 }
 
 /** Productos contados que quedaron por debajo del mínimo de su local. */
-export function listStockAlerts(): StockAlert[] {
-  const rows = db
-    .prepare(
-      `SELECT p.id, p.name, p.category, p.alertName, s.storeId, s.stock, s.minStock
+export async function listStockAlerts(): Promise<StockAlert[]> {
+  const rows =
+    (await db.all(`SELECT p.id, p.name, p.category, p.alertName, s.storeId, s.stock, s.minStock
        FROM product_stock s JOIN products p ON p.id = s.productId
        WHERE s.stock < s.minStock
-       ORDER BY s.stock / s.minStock, p.name COLLATE NOCASE`
-    )
-    .all() as {
-    id: string;
-    name: string;
-    category: string;
-    alertName: string | null;
-    storeId: StoreId;
-    stock: number;
-    minStock: number;
-  }[];
+       ORDER BY s.stock / s.minStock, p.name COLLATE NOCASE`)) as {
+      id: string;
+      name: string;
+      category: string;
+      alertName: string | null;
+      storeId: StoreId;
+      stock: number;
+      minStock: number;
+    }[];
   return rows.map((r) => ({
     productId: r.id,
     storeId: r.storeId,

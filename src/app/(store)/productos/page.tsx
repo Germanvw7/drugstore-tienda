@@ -7,7 +7,7 @@ export default async function ProductosPage({
   searchParams: Promise<{ categoria?: string; buscar?: string }>;
 }) {
   const { categoria, buscar } = await searchParams;
-  const products = listActiveProducts();
+  const products = await listActiveProducts();
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">

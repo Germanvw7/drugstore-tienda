@@ -3,8 +3,8 @@ import { listOrders } from "@/lib/orders";
 
 export const dynamic = "force-dynamic";
 
-export default function AdminPedidosPage() {
-  const orders = listOrders();
+export default async function AdminPedidosPage() {
+  const orders = await listOrders();
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">

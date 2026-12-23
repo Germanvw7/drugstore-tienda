@@ -7,7 +7,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const product = getProductById(id);
+  const product = await getProductById(id);
   if (!product) {
     return NextResponse.json({ error: "No encontrado." }, { status: 404 });
   }
@@ -19,7 +19,7 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  if (!getProductById(id)) {
+  if (!(await getProductById(id))) {
     return NextResponse.json({ error: "No encontrado." }, { status: 404 });
   }
 
@@ -35,7 +35,7 @@ export async function PUT(
     );
   }
 
-  const product = updateProduct(id, input);
+  const product = await updateProduct(id, input);
   return NextResponse.json({ product });
 }
 
@@ -44,9 +44,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  if (!getProductById(id)) {
+  if (!(await getProductById(id))) {
     return NextResponse.json({ error: "No encontrado." }, { status: 404 });
   }
-  deleteProduct(id);
+  await deleteProduct(id);
   return NextResponse.json({ ok: true });
 }
