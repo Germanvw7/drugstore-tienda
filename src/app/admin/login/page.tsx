@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") || "/admin/productos";
+  const next = searchParams.get("next") || "/admin/stock";
 
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +49,7 @@ function LoginForm() {
           Panel de administración
         </h1>
         <p className="mt-1 text-sm text-brand-cream/60">
-          Ingresá la contraseña para cargar productos y ver pedidos.
+          Ingresá la contraseña para ver el stock, las ventas y los pedidos.
         </p>
 
         <input

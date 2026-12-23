@@ -1,0 +1,195 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import StockActionForm, {
+  StockAction,
+} from "@/components/admin/StockActionForm";
+import { categories } from "@/data/categories";
+import { StoreId } from "@/data/stores";
+import { formatQty } from "@/lib/quantity";
+import { StoreProduct } from "@/types";
+
+type Filter = "todos" | "sin_contar" | "bajos";
+
+function isLow(p: StoreProduct): boolean {
+  return p.stock !== null && p.minStock !== null && p.stock < p.minStock;
+}
+
+function StockBadge({ product }: { product: StoreProduct }) {
+  if (product.stock === null) {
+    return (
+      <span className="rounded-full bg-brand-cream/10 px-2.5 py-1 text-xs font-semibold text-brand-cream/70">
+        Sin contar
+      </span>
+    );
+  }
+  return (
+    <span
+      className={`font-display text-lg font-extrabold tabular-nums ${
+        product.stock <= 0 || isLow(product)
+          ? "text-brand-red"
+          : "text-brand-cream"
+      }`}
+    >
+      {formatQty(product.stock)}
+      {product.stock < 0 && (
+        <span className="ml-2 text-xs font-semibold">Hay que recontar</span>
+      )}
+    </span>
+  );
+}
+
+export default function StockTable({
+  products,
+  storeId,
+}: {
+  products: StoreProduct[];
+  storeId: StoreId;
+}) {
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<Filter>("todos");
+  const [open, setOpen] = useState<{ id: string; action: StockAction } | null>(
+    null
+  );
+
+  const uncounted = products.filter((p) => p.stock === null).length;
+  const low = products.filter(isLow).length;
+  const term = search.trim().toLowerCase();
+  const visible = products.filter(
+    (p) =>
+      p.name.toLowerCase().includes(term) &&
+      (filter === "todos" ||
+        (filter === "sin_contar" ? p.stock === null : isLow(p)) ||
+        // La fila abierta no desaparece mientras se está usando.
+        p.id === open?.id)
+  );
+
+  const filters: { value: Filter; label: string }[] = [
+    { value: "todos", label: "Todos" },
+    { value: "sin_contar", label: `Sin contar (${uncounted})` },
+    { value: "bajos", label: `Bajo el mínimo (${low})` },
+  ];
+
+  function toggle(id: string, action: StockAction) {
+    setOpen((current) =>
+      current?.id === id && current.action === action ? null : { id, action }
+    );
+  }
+
+  return (
+    <div className="mt-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap gap-2">
+          {filters.map((f) => (
+            <button
+              key={f.value}
+              type="button"
+              aria-pressed={filter === f.value}
+              onClick={() => setFilter(f.value)}
+              className={`rounded-full border px-3 py-1.5 text-sm font-semibold ${
+                filter === f.value
+                  ? "border-brand-yellow text-brand-yellow"
+                  : "border-brand-cream/20 text-brand-cream/70 hover:text-brand-cream"
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Buscar producto..."
+          aria-label="Buscar producto"
+          className="w-full rounded-full border border-brand-yellow/20 bg-brand-black-soft px-4 py-2 text-sm text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none sm:w-64"
+        />
+      </div>
+
+      {visible.length === 0 ? (
+        <p className="mt-8 text-brand-cream/60">
+          No hay productos con ese filtro.
+        </p>
+      ) : (
+        <ul className="mt-4 divide-y divide-brand-yellow/10 rounded-2xl border border-brand-yellow/15">
+          {visible.map((p) => {
+            const category = categories.find((c) => c.slug === p.category);
+            const actions: { value: StockAction; label: string }[] = [
+              { value: "conteo", label: "Contar" },
+              { value: "ingreso", label: "Ingreso" },
+              { value: "minimo", label: "Mínimo" },
+            ];
+            return (
+              <li key={p.id} className="px-4 py-3" data-product={p.slug}>
+                <div className="flex flex-col gap-3 md:flex-row md:items-center">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-brand-cream">{p.name}</p>
+                    <p className="text-xs text-brand-cream/60">
+                      {category?.name ?? p.category} · {p.unit}
+                      {p.retailPrice <= 0
+                        ? " · falta el precio"
+                        : !p.active && " · oculto en la tienda"}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-6 md:w-72">
+                    <div className="w-36">
+                      <StockBadge product={p} />
+                    </div>
+                    <p className="text-sm text-brand-cream/60">
+                      {p.minStock === null
+                        ? "Sin mínimo"
+                        : `Mínimo ${formatQty(p.minStock)}`}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {actions.map((a) => {
+                      const active =
+                        open?.id === p.id && open.action === a.value;
+                      return (
+                        <button
+                          key={a.value}
+                          type="button"
+                          aria-expanded={active}
+                          disabled={a.value === "ingreso" && p.stock === null}
+                          title={
+                            a.value === "ingreso" && p.stock === null
+                              ? "Primero contá cuántos hay"
+                              : undefined
+                          }
+                          onClick={() => toggle(p.id, a.value)}
+                          className={`rounded-full border px-3 py-1.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
+                            active
+                              ? "border-brand-yellow bg-brand-yellow text-brand-ink"
+                              : "border-brand-yellow/30 text-brand-cream hover:border-brand-yellow"
+                          }`}
+                        >
+                          {a.label}
+                        </button>
+                      );
+                    })}
+                    <Link
+                      href={`/admin/stock/${p.id}?local=${storeId}`}
+                      className="px-2 py-1.5 text-sm text-brand-yellow hover:underline"
+                    >
+                      Historial
+                    </Link>
+                  </div>
+                </div>
+                {open?.id === p.id && (
+                  <StockActionForm
+                    key={open.action}
+                    storeId={storeId}
+                    product={p}
+                    action={open.action}
+                    onDone={() => setOpen(null)}
+                  />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

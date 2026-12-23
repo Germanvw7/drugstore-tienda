@@ -76,3 +76,12 @@ h4,
   scrollbar-width: thin;
   scrollbar-color: var(--color-brand-gold) transparent;
 }
+
+/* iPhone hace zoom al tocar un campo con letra de menos de 16px. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

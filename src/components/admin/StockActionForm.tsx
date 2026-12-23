@@ -1,0 +1,146 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { StoreId } from "@/data/stores";
+import { formatQty, roundQty } from "@/lib/quantity";
+import { notifyStockChanged } from "@/lib/stock-events";
+import { StoreProduct } from "@/types";
+
+export type StockAction = "conteo" | "ingreso" | "minimo";
+
+const inputClass =
+  "w-full rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none";
+const labelClass = "mb-1 block text-sm font-semibold text-brand-cream/80";
+
+export default function StockActionForm({
+  product,
+  storeId,
+  action,
+  onDone,
+}: {
+  product: StoreProduct;
+  storeId: StoreId;
+  action: StockAction;
+  onDone: () => void;
+}) {
+  const router = useRouter();
+  const [quantity, setQuantity] = useState(
+    action === "minimo" && product.minStock !== null
+      ? String(product.minStock)
+      : ""
+  );
+  const [text, setText] = useState(
+    action === "minimo" ? (product.alertName ?? "") : ""
+  );
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const value = quantity === "" ? null : Number(quantity);
+
+  let preview: string | null = null;
+  if (action === "minimo") {
+    preview =
+      value === null
+        ? "Sin mínimo no hay alertas para este producto."
+        : `El aviso va a decir: “Hay menos de ${formatQty(value)} ${
+            text.trim() || `de "${product.name}"`
+          }”`;
+  } else if (value !== null && product.stock !== null) {
+    if (action === "ingreso") {
+      preview = `Van a quedar ${formatQty(roundQty(product.stock + value))}.`;
+    } else {
+      const diff = roundQty(value - product.stock);
+      preview =
+        diff === 0
+          ? "Coincide con lo que marca el sistema."
+          : `El sistema marca ${formatQty(product.stock)}: ${
+              diff > 0 ? "sobran" : "faltan"
+            } ${formatQty(Math.abs(diff))}.`;
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/stock/${product.id}`, {
+        method: action === "minimo" ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          action === "minimo"
+            ? { storeId, minStock: value, alertName: text }
+            : { storeId, type: action, quantity: value, note: text }
+        ),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error ?? "No se pudo guardar.");
+      }
+      notifyStockChanged();
+      router.refresh();
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Ocurrió un error.");
+      setSaving(false);
+    }
+  }
+
+  const quantityLabel = {
+    conteo: "¿Cuántos hay?",
+    ingreso: "¿Cuántos entraron?",
+    minimo: "Avisar cuando haya menos de",
+  }[action];
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="mt-3 rounded-xl border border-brand-yellow/15 bg-brand-black-soft p-4"
+    >
+      <div className="grid gap-3 sm:grid-cols-[200px_1fr_auto] sm:items-end">
+        <label>
+          <span className={labelClass}>{quantityLabel}</span>
+          <input
+            autoFocus
+            required={action !== "minimo"}
+            type="number"
+            inputMode="decimal"
+            min={action === "conteo" ? 0 : 0.001}
+            step="any"
+            value={quantity}
+            onChange={(e) => setQuantity(e.target.value)}
+            className={inputClass}
+          />
+        </label>
+        <label>
+          <span className={labelClass}>
+            {action === "minimo" ? "Nombre en el aviso (en plural)" : "Nota"}
+          </span>
+          <input
+            value={text}
+            maxLength={action === "minimo" ? 80 : 200}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={
+              action === "minimo" ? "Ej.: cajas de pizza" : "Opcional"
+            }
+            className={inputClass}
+          />
+        </label>
+        <button
+          type="submit"
+          disabled={saving}
+          className="rounded-full bg-brand-yellow px-6 py-2.5 font-display font-bold text-brand-ink disabled:opacity-60"
+        >
+          {saving ? "Guardando..." : "Guardar"}
+        </button>
+      </div>
+      {preview && <p className="mt-3 text-sm text-brand-cream/70">{preview}</p>}
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-brand-red">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}

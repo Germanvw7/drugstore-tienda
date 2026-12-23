@@ -41,17 +41,22 @@ export function parseProductInput(body: unknown): ProductInput | null {
     originalPrice = op;
   }
 
+  // Sin precio se puede controlar el stock, pero no publicarlo en la tienda.
+  const active = b.active === undefined ? true : Boolean(b.active);
+  if (active && retailPrice === 0) return null;
+
   return {
     name: b.name.trim(),
     category: b.category.trim(),
     description: typeof b.description === "string" ? b.description.trim() : "",
-    unit: typeof b.unit === "string" && b.unit.trim() ? b.unit.trim() : "unidad",
+    unit:
+      typeof b.unit === "string" && b.unit.trim() ? b.unit.trim() : "unidad",
     retailPrice,
     wholesalePrice,
     wholesaleMinQty,
     featured: Boolean(b.featured),
     onSale: Boolean(b.onSale),
     originalPrice,
-    active: b.active === undefined ? true : Boolean(b.active),
+    active,
   };
 }

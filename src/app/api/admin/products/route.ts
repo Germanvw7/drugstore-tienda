@@ -1,4 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isStoreId, StoreId } from "@/data/stores";
+import { db } from "@/lib/db";
+import { parseQty } from "@/lib/quantity";
+import { setCount } from "@/lib/stock";
 import { createProduct, listProducts } from "@/lib/products";
 import { parseProductInput } from "@/lib/validate-product";
 
@@ -11,10 +15,32 @@ export async function POST(req: NextRequest) {
   const input = parseProductInput(body);
   if (!input) {
     return NextResponse.json(
-      { error: "Datos de producto inválidos." },
+      {
+        error:
+          "Datos de producto inválidos. Revisá el nombre y el precio: sin precio no se puede mostrar en la tienda.",
+      },
       { status: 400 }
     );
   }
-  const product = createProduct(input);
+
+  const counts: { storeId: StoreId; quantity: number }[] = [];
+  for (const c of Array.isArray(body.initialStock) ? body.initialStock : []) {
+    const quantity = parseQty(c?.quantity, "zero");
+    if (!isStoreId(c?.storeId) || quantity === null) {
+      return NextResponse.json(
+        { error: "Revisá las cantidades de cada local." },
+        { status: 400 }
+      );
+    }
+    counts.push({ storeId: c.storeId, quantity });
+  }
+
+  const product = db.transaction(() => {
+    const created = createProduct(input);
+    for (const c of counts) {
+      setCount(created.id, c.storeId, c.quantity, "Cantidad inicial");
+    }
+    return created;
+  })();
   return NextResponse.json({ product }, { status: 201 });
 }

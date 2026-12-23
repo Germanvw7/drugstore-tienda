@@ -5,6 +5,10 @@ import CartDrawer from "@/components/CartDrawer";
 import WhatsAppFloatButton from "@/components/WhatsAppFloatButton";
 import { listActiveProducts } from "@/lib/products";
 
+// El menú sale de la base: sin esto, las páginas que Next genera en el build
+// (como el checkout) mostrarían las categorías de ese momento.
+export const dynamic = "force-dynamic";
+
 export default function StoreLayout({ children }: { children: ReactNode }) {
   const products = listActiveProducts();
 

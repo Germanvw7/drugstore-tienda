@@ -1,0 +1,58 @@
+import { storeInfo } from "@/data/store-info";
+
+// Argentina no usa horario de verano: siempre UTC-3.
+const UTC_OFFSET_HOURS = -3;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+// Una venta de la 1 de la mañana cuenta para la jornada que abrió el día
+// anterior, porque el local cierra después de medianoche.
+const SHIFT_MS = (UTC_OFFSET_HOURS - storeInfo.dayStartsAtHour) * HOUR_MS;
+
+/** Jornada de una fecha, como "2026-12-23". */
+export function businessDay(date: Date = new Date()): string {
+  return new Date(date.getTime() + SHIFT_MS).toISOString().slice(0, 10);
+}
+
+export function isValidDay(day: string | undefined): day is string {
+  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const date = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(day);
+}
+
+export function addDays(day: string, days: number): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS)
+    .toISOString()
+    .slice(0, 10);
+}
+
+/** Comienzo y fin (sin incluir) de la jornada, en ISO. */
+export function businessDayRange(day: string): [string, string] {
+  const start = Date.parse(`${day}T00:00:00Z`) - SHIFT_MS;
+  return [
+    new Date(start).toISOString(),
+    new Date(start + DAY_MS).toISOString(),
+  ];
+}
+
+/** Fecha y hora en la zona del local, sea cual sea la del servidor. */
+export function formatDateTime(iso: string): string {
+  return new Date(iso).toLocaleString("es-AR", {
+    timeZone: "America/Argentina/Buenos_Aires",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+}
+
+/** "miércoles 23 de diciembre" */
+export function formatDay(day: string): string {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString("es-AR", {
+    timeZone: "UTC",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+}

@@ -2,7 +2,9 @@ import { nanoid } from "nanoid";
 import { db } from "@/lib/db";
 import { slugify } from "@/lib/slug";
 import { seedProducts } from "@/data/seed-products";
-import { Product, ProductInput } from "@/types";
+import { isStoreId, StoreId } from "@/data/stores";
+import { sectionOf } from "@/lib/sections";
+import { AdminProduct, Product, ProductInput, StoreProduct } from "@/types";
 
 type ProductRow = {
   id: string;
@@ -18,9 +20,19 @@ type ProductRow = {
   onSale: number;
   originalPrice: number | null;
   active: number;
+  soldOutAt: string | null;
+  alertName: string | null;
   createdAt: string;
   updatedAt: string;
 };
+
+// Suma a cada producto en qué locales está agotado.
+const SELECT_PRODUCTS = `
+  SELECT products.*, (
+    SELECT GROUP_CONCAT(storeId) FROM product_stock
+    WHERE productId = products.id AND stock <= 0
+  ) AS soldOutAt
+  FROM products`;
 
 function rowToProduct(row: ProductRow): Product {
   return {
@@ -37,8 +49,17 @@ function rowToProduct(row: ProductRow): Product {
     onSale: Boolean(row.onSale),
     originalPrice: row.originalPrice ?? undefined,
     active: Boolean(row.active),
+    soldOutAt: (row.soldOutAt ?? "").split(",").filter(isStoreId),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+  };
+}
+
+function rowToAdminProduct(row: ProductRow): AdminProduct {
+  return {
+    ...rowToProduct(row),
+    section: sectionOf(row.category),
+    alertName: row.alertName ?? undefined,
   };
 }
 
@@ -55,59 +76,69 @@ function uniqueSlug(base: string, ignoreId?: string): string {
   }
 }
 
-function seedIfEmpty() {
+// Sube cuando se agregan productos al catálogo de arranque: así una base que
+// ya existía los recibe una sola vez, y no vuelven si después se eliminan.
+const CATALOG_VERSION = 1;
+
+function seedCatalog() {
   const { count } = db
     .prepare(`SELECT COUNT(*) as count FROM products`)
     .get() as { count: number };
-  if (count > 0) return;
+  const version = db.pragma("user_version", { simple: true }) as number;
+  if (count > 0 && version >= CATALOG_VERSION) return;
 
   const now = new Date().toISOString();
   const insert = db.prepare(
     `INSERT INTO products (
       id, slug, name, category, description, unit, retailPrice,
       wholesalePrice, wholesaleMinQty, featured, onSale, originalPrice,
-      active, createdAt, updatedAt
+      active, alertName, createdAt, updatedAt
     ) VALUES (@id, @slug, @name, @category, @description, @unit, @retailPrice,
       @wholesalePrice, @wholesaleMinQty, @featured, @onSale, @originalPrice,
-      @active, @createdAt, @updatedAt)`
+      @active, @alertName, @createdAt, @updatedAt)
+    ON CONFLICT (slug) DO NOTHING`
   );
 
-  const insertAll = db.transaction(() => {
-    for (const p of seedProducts) {
-      insert.run({
-        id: nanoid(10),
-        slug: p.slug,
-        name: p.name,
-        category: p.category,
-        description: p.description,
-        unit: p.unit,
-        retailPrice: p.retailPrice,
-        wholesalePrice: p.wholesalePrice ?? null,
-        wholesaleMinQty: p.wholesaleMinQty ?? null,
-        featured: p.featured ? 1 : 0,
-        onSale: p.onSale ? 1 : 0,
-        originalPrice: p.originalPrice ?? null,
-        active: 1,
-        createdAt: now,
-        updatedAt: now,
-      });
-    }
-  });
-  insertAll();
+  const products =
+    count === 0
+      ? seedProducts
+      : seedProducts.filter((p) => (p.since ?? 0) > version);
+  for (const p of products) {
+    insert.run({
+      id: nanoid(10),
+      slug: p.slug,
+      name: p.name,
+      category: p.category,
+      description: p.description,
+      unit: p.unit,
+      retailPrice: p.retailPrice,
+      wholesalePrice: p.wholesalePrice ?? null,
+      wholesaleMinQty: p.wholesaleMinQty ?? null,
+      featured: p.featured ? 1 : 0,
+      onSale: p.onSale ? 1 : 0,
+      originalPrice: p.originalPrice ?? null,
+      active: p.retailPrice > 0 ? 1 : 0,
+      alertName: p.alertName ?? null,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  db.pragma(`user_version = ${CATALOG_VERSION}`);
 }
 
-seedIfEmpty();
+db.transaction(seedCatalog).immediate();
 
 export function listProducts(): Product[] {
   const rows = db
-    .prepare(`SELECT * FROM products ORDER BY createdAt DESC`)
+    .prepare(`${SELECT_PRODUCTS} ORDER BY createdAt DESC`)
     .all() as ProductRow[];
   return rows.map(rowToProduct);
 }
 
 export function listActiveProducts(): Product[] {
   const rows = db
-    .prepare(`SELECT * FROM products WHERE active = 1 ORDER BY createdAt DESC`)
+    .prepare(`${SELECT_PRODUCTS} WHERE active = 1 ORDER BY createdAt DESC`)
     .all() as ProductRow[];
   return rows.map(rowToProduct);
 }
@@ -115,14 +146,43 @@ export function listActiveProducts(): Product[] {
 export function listOnSaleProducts(): Product[] {
   const rows = db
     .prepare(
-      `SELECT * FROM products WHERE active = 1 AND onSale = 1 ORDER BY createdAt DESC`
+      `${SELECT_PRODUCTS} WHERE active = 1 AND onSale = 1 ORDER BY createdAt DESC`
     )
     .all() as ProductRow[];
   return rows.map(rowToProduct);
 }
 
+/** Con las cantidades de un local: solo para el panel. */
+export function listStoreProducts(storeId: StoreId): StoreProduct[] {
+  const rows = db
+    .prepare(`${SELECT_PRODUCTS} ORDER BY name COLLATE NOCASE`)
+    .all() as ProductRow[];
+  const stock = db
+    .prepare(
+      `SELECT productId, stock, minStock FROM product_stock WHERE storeId = ?`
+    )
+    .all(storeId) as {
+    productId: string;
+    stock: number | null;
+    minStock: number | null;
+  }[];
+  const byProduct = new Map(stock.map((s) => [s.productId, s]));
+  return rows.map((row) => ({
+    ...rowToAdminProduct(row),
+    stock: byProduct.get(row.id)?.stock ?? null,
+    minStock: byProduct.get(row.id)?.minStock ?? null,
+  }));
+}
+
+export function getAdminProduct(id: string): AdminProduct | undefined {
+  const row = db.prepare(`${SELECT_PRODUCTS} WHERE id = ?`).get(id) as
+    | ProductRow
+    | undefined;
+  return row ? rowToAdminProduct(row) : undefined;
+}
+
 export function getProductById(id: string): Product | undefined {
-  const row = db.prepare(`SELECT * FROM products WHERE id = ?`).get(id) as
+  const row = db.prepare(`${SELECT_PRODUCTS} WHERE id = ?`).get(id) as
     | ProductRow
     | undefined;
   return row ? rowToProduct(row) : undefined;
@@ -174,7 +234,9 @@ export function updateProduct(id: string, input: ProductInput): Product {
       slug = @slug, name = @name, category = @category, description = @description,
       unit = @unit, retailPrice = @retailPrice, wholesalePrice = @wholesalePrice,
       wholesaleMinQty = @wholesaleMinQty, featured = @featured, onSale = @onSale,
-      originalPrice = @originalPrice, active = @active, updatedAt = @updatedAt
+      originalPrice = @originalPrice, active = @active, updatedAt = @updatedAt,
+      -- Si cambia el nombre, el plural del aviso de stock deja de corresponder.
+      alertName = CASE WHEN name = @name THEN alertName ELSE NULL END
     WHERE id = @id`
   ).run({
     id,
@@ -197,5 +259,8 @@ export function updateProduct(id: string, input: ProductInput): Product {
 }
 
 export function deleteProduct(id: string): void {
-  db.prepare(`DELETE FROM products WHERE id = ?`).run(id);
+  db.transaction(() => {
+    db.prepare(`DELETE FROM products WHERE id = ?`).run(id);
+    db.prepare(`DELETE FROM product_stock WHERE productId = ?`).run(id);
+  }).immediate();
 }

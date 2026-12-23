@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
 import { Product } from "@/types";
+import QuickPriceForm from "@/components/admin/QuickPriceForm";
 import { formatCurrency } from "@/lib/price";
 import { categories } from "@/data/categories";
 
@@ -17,7 +18,9 @@ export default function AdminProductsTable({
   const [error, setError] = useState<string | null>(null);
 
   async function handleDelete(product: Product) {
-    if (!confirm(`¿Eliminar "${product.name}"? Esta acción no se puede deshacer.`)) {
+    if (
+      !confirm(`¿Eliminar "${product.name}"? Esta acción no se puede deshacer.`)
+    ) {
       return;
     }
     setDeletingId(product.id);
@@ -55,7 +58,10 @@ export default function AdminProductsTable({
           active: !product.active,
         }),
       });
-      if (!res.ok) throw new Error("No se pudo actualizar el producto.");
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error ?? "No se pudo actualizar el producto.");
+      }
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ocurrió un error.");
@@ -64,9 +70,7 @@ export default function AdminProductsTable({
 
   if (products.length === 0) {
     return (
-      <p className="mt-8 text-brand-cream/60">
-        Todavía no cargaste productos.
-      </p>
+      <p className="mt-8 text-brand-cream/60">Todavía no cargaste productos.</p>
     );
   }
 
@@ -74,8 +78,8 @@ export default function AdminProductsTable({
     <div className="mt-6">
       {error && <p className="mb-3 text-sm text-brand-red">{error}</p>}
       <div className="scrollbar-thin overflow-x-auto rounded-2xl border border-brand-yellow/15">
-        <table className="w-full min-w-[720px] text-left text-sm">
-          <thead className="bg-brand-black-soft text-brand-cream/60">
+        <table className="w-full max-md:block md:min-w-[720px] text-left text-sm">
+          <thead className="max-md:hidden bg-brand-black-soft text-brand-cream/60">
             <tr>
               <th className="px-4 py-3 font-semibold">Producto</th>
               <th className="px-4 py-3 font-semibold">Categoría</th>
@@ -85,17 +89,17 @@ export default function AdminProductsTable({
               <th className="px-4 py-3 font-semibold">Acciones</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="max-md:block">
             {products.map((p) => {
               const category = categories.find((c) => c.slug === p.category);
               return (
                 <tr
                   key={p.id}
-                  className={`border-t border-brand-yellow/10 ${
-                    !p.active ? "opacity-50" : ""
+                  className={`border-t border-brand-yellow/10 max-md:flex max-md:flex-wrap max-md:items-center max-md:py-2 ${
+                    !p.active && p.retailPrice > 0 ? "opacity-50" : ""
                   }`}
                 >
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 max-md:w-full max-md:py-1">
                     <p className="font-semibold text-brand-cream">{p.name}</p>
                     <span className="flex gap-2">
                       {p.featured && (
@@ -110,18 +114,24 @@ export default function AdminProductsTable({
                       )}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-brand-cream/70">
-                    {category ? `${category.emoji} ${category.name}` : p.category}
+                  <td className="px-4 py-3 max-md:py-1 text-brand-cream/70">
+                    {category
+                      ? `${category.emoji} ${category.name}`
+                      : p.category}
                   </td>
-                  <td className="px-4 py-3 text-brand-cream/70">
-                    {formatCurrency(p.retailPrice)} / {p.unit}
+                  <td className="px-4 py-3 max-md:py-1 text-brand-cream/70">
+                    {p.retailPrice > 0 ? (
+                      `${formatCurrency(p.retailPrice)} / ${p.unit}`
+                    ) : (
+                      <QuickPriceForm product={p} />
+                    )}
                   </td>
-                  <td className="px-4 py-3 text-brand-cream/70">
+                  <td className="px-4 py-3 text-brand-cream/70 max-md:hidden">
                     {p.wholesalePrice
                       ? `${formatCurrency(p.wholesalePrice)} (min. ${p.wholesaleMinQty})`
                       : "—"}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 max-md:py-1">
                     <button
                       onClick={() => toggleActive(p)}
                       className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
@@ -133,7 +143,7 @@ export default function AdminProductsTable({
                       {p.active ? "Visible" : "Oculto"}
                     </button>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 max-md:py-1">
                     <div className="flex gap-3">
                       <Link
                         href={`/admin/productos/${p.id}`}

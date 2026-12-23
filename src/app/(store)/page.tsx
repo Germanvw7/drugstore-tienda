@@ -2,6 +2,7 @@ import Link from "next/link";
 import ProductCard from "@/components/ProductCard";
 import { listActiveProducts, listOnSaleProducts } from "@/lib/products";
 import { categories } from "@/data/categories";
+import { stores } from "@/data/stores";
 import { storeInfo } from "@/data/store-info";
 
 // Lee la base en cada request: sin esto, Next serviría esta página
@@ -27,9 +28,9 @@ export default async function Home() {
             <span className="text-brand-yellow">click</span> de distancia
           </h1>
           <p className="max-w-xl text-brand-cream/70 md:text-lg">
-            Golosinas, bebidas, helados, comida, limpieza y descartables.
-            Comprá por menor o por mayor y elegí retirar en el local o recibir
-            tu pedido en tu casa.
+            Golosinas, bebidas, helados, comida, limpieza y descartables. Comprá
+            por menor o por mayor y elegí retirar en el local o recibir tu
+            pedido en tu casa.
           </p>
           <div className="flex flex-wrap gap-3">
             <Link
@@ -76,18 +77,20 @@ export default async function Home() {
           Categorías
         </h2>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {categories.map((c) => (
-            <Link
-              key={c.slug}
-              href={`/productos?categoria=${c.slug}`}
-              className="flex flex-col items-center gap-2 rounded-2xl border border-brand-yellow/10 bg-brand-black-soft px-4 py-6 text-center transition-colors hover:border-brand-yellow/40"
-            >
-              <span className="text-3xl">{c.emoji}</span>
-              <span className="text-sm font-semibold text-brand-cream/90">
-                {c.name}
-              </span>
-            </Link>
-          ))}
+          {categories
+            .filter((c) => products.some((p) => p.category === c.slug))
+            .map((c) => (
+              <Link
+                key={c.slug}
+                href={`/productos?categoria=${c.slug}`}
+                className="flex flex-col items-center gap-2 rounded-2xl border border-brand-yellow/10 bg-brand-black-soft px-4 py-6 text-center transition-colors hover:border-brand-yellow/40"
+              >
+                <span className="text-3xl">{c.emoji}</span>
+                <span className="text-sm font-semibold text-brand-cream/90">
+                  {c.name}
+                </span>
+              </Link>
+            ))}
         </div>
       </section>
 
@@ -156,7 +159,7 @@ export default async function Home() {
               Retiro en el local
             </h3>
             <p className="mt-1 text-sm text-brand-cream/60">
-              {storeInfo.address}
+              {stores.map((s) => s.address).join(" · ")}
             </p>
           </div>
           <div className="rounded-2xl border border-brand-yellow/10 bg-brand-black-soft p-5">

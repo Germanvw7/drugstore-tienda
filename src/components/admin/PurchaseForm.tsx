@@ -1,0 +1,246 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { StoreId } from "@/data/stores";
+import { formatQty } from "@/lib/quantity";
+import { StoreProduct } from "@/types";
+
+const inputClass =
+  "w-full rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none";
+const labelClass = "mb-1 block text-sm font-semibold text-brand-cream/80";
+
+type Line = { product: StoreProduct; quantity: string };
+
+export default function PurchaseForm({
+  products,
+  suppliers,
+  storeId,
+}: {
+  products: StoreProduct[];
+  suppliers: string[];
+  storeId: StoreId;
+}) {
+  const router = useRouter();
+  const [supplier, setSupplier] = useState("");
+  const [note, setNote] = useState("");
+  const [search, setSearch] = useState("");
+  const [lines, setLines] = useState<Line[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const chosen = new Set(lines.map((l) => l.product.id));
+  const low = products.filter(
+    (p) =>
+      p.stock !== null &&
+      p.minStock !== null &&
+      p.stock < p.minStock &&
+      !chosen.has(p.id)
+  );
+  const term = search.trim().toLowerCase();
+  const matches = term
+    ? products
+        .filter((p) => !chosen.has(p.id) && p.name.toLowerCase().includes(term))
+        .slice(0, 8)
+    : [];
+
+  function add(toAdd: StoreProduct[]) {
+    setLines((current) => [
+      ...current,
+      ...toAdd.map((product) => ({ product, quantity: "" })),
+    ]);
+    setSearch("");
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/purchases", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          storeId,
+          supplier,
+          note,
+          items: lines.map((l) => ({
+            productId: l.product.id,
+            quantity: Number(l.quantity),
+          })),
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error ?? "No se pudo guardar el encargo.");
+      }
+      setSupplier("");
+      setNote("");
+      setLines([]);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Ocurrió un error.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="mt-6 rounded-2xl border border-brand-yellow/15 bg-brand-black-soft p-5"
+    >
+      <h2 className="font-display text-lg font-bold text-brand-cream">
+        Nuevo encargo
+      </h2>
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <label>
+          <span className={labelClass}>Proveedor</span>
+          <input
+            required
+            list="proveedores"
+            maxLength={80}
+            value={supplier}
+            onChange={(e) => setSupplier(e.target.value)}
+            className={inputClass}
+          />
+          <datalist id="proveedores">
+            {suppliers.map((s) => (
+              <option key={s} value={s} />
+            ))}
+          </datalist>
+        </label>
+        <label>
+          <span className={labelClass}>Nota</span>
+          <input
+            maxLength={500}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Opcional: día de entrega, forma de pago..."
+            className={inputClass}
+          />
+        </label>
+      </div>
+
+      <div className="mt-4">
+        <label>
+          <span className={labelClass}>Agregar productos</span>
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              if (matches.length > 0) add([matches[0]]);
+            }}
+            placeholder="Escribí el nombre del producto..."
+            className={inputClass}
+          />
+        </label>
+        {term && (
+          <ul className="mt-1 rounded-lg border border-brand-yellow/20">
+            {matches.length === 0 ? (
+              <li className="px-3 py-2 text-sm text-brand-cream/60">
+                No está en la lista. Cargalo primero con “+ Nuevo producto” en
+                Stock.
+              </li>
+            ) : (
+              matches.map((p) => (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    onClick={() => add([p])}
+                    className="w-full px-3 py-2 text-left text-sm text-brand-cream hover:bg-brand-yellow/10"
+                  >
+                    {p.name}
+                  </button>
+                </li>
+              ))
+            )}
+          </ul>
+        )}
+        {low.length > 0 && (
+          <button
+            type="button"
+            onClick={() => add(low)}
+            className="mt-3 rounded-full border border-brand-yellow/40 px-4 py-1.5 text-sm font-semibold text-brand-yellow hover:border-brand-yellow"
+          >
+            {low.length === 1
+              ? "Agregar el que está bajo el mínimo"
+              : `Agregar los ${low.length} que están bajo el mínimo`}
+          </button>
+        )}
+      </div>
+
+      {lines.length > 0 && (
+        <ul className="mt-4 divide-y divide-brand-yellow/10">
+          {lines.map((l) => (
+            <li
+              key={l.product.id}
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3"
+            >
+              <span className="min-w-0 flex-1 basis-56">
+                <span className="block font-semibold text-brand-cream">
+                  {l.product.name}
+                </span>
+                <span className="text-xs text-brand-cream/60">
+                  {l.product.stock === null
+                    ? "Sin contar"
+                    : `Hay ${formatQty(l.product.stock)}`}
+                  {l.product.minStock !== null &&
+                    ` · mínimo ${formatQty(l.product.minStock)}`}
+                </span>
+              </span>
+              <input
+                required
+                type="number"
+                inputMode="decimal"
+                min={0.001}
+                step="any"
+                value={l.quantity}
+                onChange={(e) =>
+                  setLines((current) =>
+                    current.map((x) =>
+                      x.product.id === l.product.id
+                        ? { ...x, quantity: e.target.value }
+                        : x
+                    )
+                  )
+                }
+                placeholder="Cantidad"
+                aria-label={`Cantidad de ${l.product.name}`}
+                className="w-28 rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none"
+              />
+              <button
+                type="button"
+                aria-label={`Quitar ${l.product.name}`}
+                onClick={() =>
+                  setLines((current) =>
+                    current.filter((x) => x.product.id !== l.product.id)
+                  )
+                }
+                className="px-1 text-brand-red"
+              >
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-brand-red">
+          {error}
+        </p>
+      )}
+      <button
+        type="submit"
+        disabled={saving || lines.length === 0}
+        className="mt-4 rounded-full bg-brand-yellow px-6 py-2.5 font-display font-bold text-brand-ink disabled:opacity-50"
+      >
+        {saving ? "Guardando..." : "Guardar encargo"}
+      </button>
+    </form>
+  );
+}

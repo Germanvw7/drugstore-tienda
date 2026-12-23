@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getOrder, setOrderPaymentId, setOrderPaymentStatus } from "@/lib/orders";
+import {
+  getOrder,
+  setOrderPaymentId,
+  setOrderPaymentStatus,
+} from "@/lib/orders";
 import { formatCurrency } from "@/lib/price";
+import { storeAddress } from "@/data/stores";
 import { storeInfo } from "@/data/store-info";
 import { substitutionPolicyLabel } from "@/lib/order-labels";
 
@@ -84,15 +89,16 @@ export default async function OrderPage({
           {order.address && (
             <p className="text-sm text-brand-cream/70">{order.address}</p>
           )}
-          {order.deliveryMethod === "retiro" && (
-            <p className="text-sm text-brand-cream/70">{storeInfo.address}</p>
+          {order.storeId && (
+            <p className="text-sm text-brand-cream/70">
+              {order.deliveryMethod === "retiro" ? "" : "Sale del local de "}
+              {storeAddress(order.storeId)}
+            </p>
           )}
         </div>
 
         <div className="mt-6 border-t border-brand-yellow/10 pt-4">
-          <h2 className="font-display font-bold text-brand-cream">
-            Detalle
-          </h2>
+          <h2 className="font-display font-bold text-brand-cream">Detalle</h2>
           <ul className="mt-2 flex flex-col gap-2 text-sm">
             {order.items.map((item) => (
               <li key={item.productId} className="flex justify-between gap-2">
@@ -146,7 +152,9 @@ export default async function OrderPage({
                 </div>
                 <div className="flex justify-between font-semibold text-brand-cream">
                   <span>Total pagado</span>
-                  <span>{formatCurrency(order.total - order.refundedAmount)}</span>
+                  <span>
+                    {formatCurrency(order.total - order.refundedAmount)}
+                  </span>
                 </div>
               </>
             )}

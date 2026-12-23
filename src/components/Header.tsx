@@ -6,6 +6,8 @@ import Logo from "@/components/Logo";
 import CartButton from "@/components/CartButton";
 import ThemeToggle from "@/components/ThemeToggle";
 import CategoryMegaMenu from "@/components/CategoryMegaMenu";
+import SearchForm from "@/components/SearchForm";
+import ShopPicker from "@/components/ShopPicker";
 import { categories } from "@/data/categories";
 import { Product } from "@/types";
 
@@ -56,6 +58,9 @@ export default function Header({ products }: { products: Product[] }) {
         </div>
       </div>
 
+      <SearchForm />
+      <ShopPicker />
+
       {menuOpen && (
         <div className="border-t border-brand-yellow/20 bg-brand-black md:hidden">
           <nav className="flex flex-col gap-1 px-4 py-3">
@@ -77,16 +82,18 @@ export default function Header({ products }: { products: Product[] }) {
               </Link>
             ))}
             <div className="mt-2 flex flex-wrap gap-2 border-t border-brand-yellow/10 pt-3">
-              {categories.map((c) => (
-                <Link
-                  key={c.slug}
-                  href={`/productos?categoria=${c.slug}`}
-                  onClick={() => setMenuOpen(false)}
-                  className="rounded-full bg-brand-black-soft px-3 py-1 text-xs text-brand-cream/80"
-                >
-                  {c.emoji} {c.name}
-                </Link>
-              ))}
+              {categories
+                .filter((c) => products.some((p) => p.category === c.slug))
+                .map((c) => (
+                  <Link
+                    key={c.slug}
+                    href={`/productos?categoria=${c.slug}`}
+                    onClick={() => setMenuOpen(false)}
+                    className="rounded-full bg-brand-black-soft px-3 py-1 text-xs text-brand-cream/80"
+                  >
+                    {c.emoji} {c.name}
+                  </Link>
+                ))}
             </div>
           </nav>
         </div>

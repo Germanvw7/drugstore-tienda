@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Product } from "@/types";
 import { formatCurrency } from "@/lib/price";
+import { stores } from "@/data/stores";
+import { isSoldOut, useShop } from "@/lib/shop-store";
 import { useCartStore } from "@/lib/cart-store";
 import QuantityStepper from "@/components/QuantityStepper";
 import { categories } from "@/data/categories";
@@ -10,6 +12,8 @@ import { categories } from "@/data/categories";
 export default function ProductCard({ product }: { product: Product }) {
   const [quantity, setQuantity] = useState(1);
   const addItem = useCartStore((s) => s.addItem);
+  const { storeId } = useShop();
+  const soldOut = isSoldOut(product, storeId, stores.length);
   const category = categories.find((c) => c.slug === product.category);
 
   const willBeWholesale =
@@ -31,6 +35,11 @@ export default function ProductCard({ product }: { product: Product }) {
       {showDiscount && (
         <span className="absolute left-3 top-3 z-10 rounded-full bg-brand-red px-2.5 py-1 text-xs font-extrabold text-white shadow">
           -{discountPercent}% OFF
+        </span>
+      )}
+      {soldOut && (
+        <span className="absolute right-3 top-3 z-10 rounded-full bg-brand-ink px-2.5 py-1 text-xs font-extrabold text-white shadow">
+          Sin stock
         </span>
       )}
       <div className="flex aspect-[4/3] items-center justify-center bg-gradient-to-br from-brand-red/20 via-brand-black-soft to-brand-yellow/10 text-5xl">
@@ -77,18 +86,28 @@ export default function ProductCard({ product }: { product: Product }) {
             )}
           </div>
 
-          <div className="flex items-center justify-between gap-2">
-            <QuantityStepper quantity={quantity} onChange={setQuantity} size="sm" />
-            <button
-              onClick={() => {
-                addItem(product, quantity);
-                setQuantity(1);
-              }}
-              className="rounded-full bg-brand-red px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-red-dark"
-            >
-              Agregar
-            </button>
-          </div>
+          {soldOut ? (
+            <p className="rounded-full border border-brand-cream/20 py-2 text-center text-sm font-semibold text-brand-cream/60">
+              Sin stock
+            </p>
+          ) : (
+            <div className="flex items-center justify-between gap-2">
+              <QuantityStepper
+                quantity={quantity}
+                onChange={setQuantity}
+                size="sm"
+              />
+              <button
+                onClick={() => {
+                  addItem(product, quantity);
+                  setQuantity(1);
+                }}
+                className="rounded-full bg-brand-red px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-red-dark"
+              >
+                Agregar
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -1,14 +1,19 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { formatDateTime } from "@/lib/business-day";
 import { getOrder } from "@/lib/orders";
+import { storeAddress } from "@/data/stores";
 import { deliveryLabel, substitutionPolicyLabel } from "@/lib/order-labels";
 import OrderStatusPanel from "@/components/admin/OrderStatusPanel";
 import AdminOrderItemsCard from "@/components/admin/AdminOrderItemsCard";
 
 const substitutionBannerClass: Record<string, string> = {
-  reemplazar: "border-blue-500/30 bg-blue-500/10 text-blue-300 light:text-blue-700",
-  consultar: "border-yellow-500/30 bg-yellow-500/10 text-yellow-300 light:text-yellow-700",
-  no_reemplazar: "border-red-500/30 bg-red-500/10 text-red-300 light:text-red-700",
+  reemplazar:
+    "border-blue-500/30 bg-blue-500/10 text-blue-300 light:text-blue-700",
+  consultar:
+    "border-yellow-500/30 bg-yellow-500/10 text-yellow-300 light:text-yellow-700",
+  no_reemplazar:
+    "border-red-500/30 bg-red-500/10 text-red-300 light:text-red-700",
 };
 
 const substitutionIcon: Record<string, string> = {
@@ -42,7 +47,8 @@ export default async function AdminOrderDetailPage({
         Pedido #{order.id}
       </h1>
       <p className="text-sm text-brand-cream/60">
-        {new Date(order.createdAt).toLocaleString("es-AR")}
+        {formatDateTime(order.createdAt)}
+        {order.storeId && ` · 📍 ${storeAddress(order.storeId)}`}
       </p>
 
       <div
@@ -50,16 +56,15 @@ export default async function AdminOrderDetailPage({
       >
         <span>{substitutionIcon[order.substitutionPolicy]}</span>
         <span>
-          Si falta un producto: {substitutionPolicyLabel[order.substitutionPolicy]}
+          Si falta un producto:{" "}
+          {substitutionPolicyLabel[order.substitutionPolicy]}
         </span>
       </div>
 
       <div className="mt-6 grid gap-6 md:grid-cols-[1.3fr_1fr]">
         <div className="flex flex-col gap-6">
           <div className="rounded-2xl border border-brand-yellow/15 bg-brand-black-soft p-5">
-            <h2 className="font-display font-bold text-brand-cream">
-              Cliente
-            </h2>
+            <h2 className="font-display font-bold text-brand-cream">Cliente</h2>
             <p className="mt-2 text-brand-cream/80">{order.customerName}</p>
             <p className="text-brand-cream/60">{order.customerPhone}</p>
             {order.customerEmail && (

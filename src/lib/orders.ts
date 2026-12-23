@@ -1,5 +1,7 @@
 import { nanoid } from "nanoid";
 import { db } from "@/lib/db";
+import { StoreId } from "@/data/stores";
+import { deductStock, restoreStock } from "@/lib/stock";
 import {
   Order,
   OrderItem,
@@ -12,6 +14,7 @@ import {
 } from "@/types";
 
 type CreateOrderInput = {
+  storeId: StoreId;
   customerName: string;
   customerPhone: string;
   customerEmail?: string;
@@ -37,26 +40,34 @@ export function createOrder(input: CreateOrderInput): Order {
     ...input,
   };
 
-  db.prepare(
+  const insert = db.prepare(
     `INSERT INTO orders (
       id, createdAt, customerName, customerPhone, customerEmail,
       deliveryMethod, address, notes, paymentMethod, paymentStatus, status,
       substitutionPolicy, itemsJson, subtotal, deliveryFee, total,
-      mpPreferenceId, mpPaymentId, refundsJson, refundedAmount
+      mpPreferenceId, mpPaymentId, refundsJson, refundedAmount, storeId
     ) VALUES (@id, @createdAt, @customerName, @customerPhone, @customerEmail,
       @deliveryMethod, @address, @notes, @paymentMethod, @paymentStatus, @status,
       @substitutionPolicy, @itemsJson, @subtotal, @deliveryFee, @total,
-      @mpPreferenceId, @mpPaymentId, @refundsJson, @refundedAmount)`
-  ).run({
-    ...order,
-    customerEmail: order.customerEmail ?? null,
-    address: order.address ?? null,
-    notes: order.notes ?? null,
-    itemsJson: JSON.stringify(order.items),
-    mpPreferenceId: null,
-    mpPaymentId: null,
-    refundsJson: JSON.stringify(order.refunds),
-  });
+      @mpPreferenceId, @mpPaymentId, @refundsJson, @refundedAmount, @storeId)`
+  );
+
+  // El pedido y el descuento de stock entran juntos o no entra ninguno.
+  db.transaction(() => {
+    deductStock("pedido", order.id, input.storeId, order.items, {
+      allowNegative: false,
+    });
+    insert.run({
+      ...order,
+      customerEmail: order.customerEmail ?? null,
+      address: order.address ?? null,
+      notes: order.notes ?? null,
+      itemsJson: JSON.stringify(order.items),
+      mpPreferenceId: null,
+      mpPaymentId: null,
+      refundsJson: JSON.stringify(order.refunds),
+    });
+  }).immediate();
 
   return order;
 }
@@ -82,7 +93,24 @@ export function setOrderPaymentStatus(orderId: string, status: PaymentStatus) {
 }
 
 export function setOrderStatus(orderId: string, status: OrderStatus) {
-  db.prepare(`UPDATE orders SET status = ? WHERE id = ?`).run(status, orderId);
+  db.transaction(() => {
+    const order = getOrder(orderId);
+    if (!order || order.status === status) return;
+    db.prepare(`UPDATE orders SET status = ? WHERE id = ?`).run(
+      status,
+      orderId
+    );
+
+    if (status === "cancelado") {
+      restoreStock("pedido_cancelado", orderId);
+    } else if (order.status === "cancelado" && order.storeId) {
+      // Se reactivó un pedido cancelado: la mercadería vuelve a salir. Lo
+      // decide el local, así que no se frena aunque el sistema marque menos.
+      deductStock("pedido", orderId, order.storeId, order.items, {
+        allowNegative: true,
+      });
+    }
+  }).immediate();
 }
 
 /**
@@ -93,7 +121,12 @@ export function setOrderStatus(orderId: string, status: OrderStatus) {
  */
 export function addOrderRefund(
   orderId: string,
-  refund: { itemProductId: string; itemName: string; amount: number; mpRefundId?: string }
+  refund: {
+    itemProductId: string;
+    itemName: string;
+    amount: number;
+    mpRefundId?: string;
+  }
 ): Order {
   const order = getOrder(orderId);
   if (!order) throw new Error("Pedido no encontrado.");
@@ -126,7 +159,9 @@ export function addOrderRefund(
   return getOrder(orderId) as Order;
 }
 
-export function getOrderByPreferenceId(preferenceId: string): Order | undefined {
+export function getOrderByPreferenceId(
+  preferenceId: string
+): Order | undefined {
   const row = db
     .prepare(`SELECT * FROM orders WHERE mpPreferenceId = ?`)
     .get(preferenceId) as RawOrderRow | undefined;
@@ -149,6 +184,7 @@ export function listOrders(): Order[] {
 
 type RawOrderRow = {
   id: string;
+  storeId: StoreId | null;
   createdAt: string;
   customerName: string;
   customerPhone: string;
@@ -173,6 +209,7 @@ type RawOrderRow = {
 function rowToOrder(row: RawOrderRow): Order {
   return {
     id: row.id,
+    storeId: row.storeId ?? undefined,
     createdAt: row.createdAt,
     customerName: row.customerName,
     customerPhone: row.customerPhone,

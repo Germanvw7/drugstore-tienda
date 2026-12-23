@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { stores } from "@/data/stores";
 import { storeInfo } from "@/data/store-info";
 import { categories } from "@/data/categories";
 
@@ -16,9 +17,11 @@ export default function Footer() {
           <p className="mt-1 text-sm text-brand-cream/70">
             {storeInfo.tagline}
           </p>
-          <p className="mt-3 text-sm text-brand-cream/70">
-            📍 {storeInfo.address}
-          </p>
+          <ul className="mt-3 text-sm text-brand-cream/70">
+            {stores.map((s) => (
+              <li key={s.id}>📍 {s.address}</li>
+            ))}
+          </ul>
           <p className="text-sm text-brand-cream/70">📞 {storeInfo.phone}</p>
           <a
             href={storeInfo.instagram}
@@ -35,8 +38,7 @@ export default function Footer() {
           <ul className="mt-2 space-y-1 text-sm text-brand-cream/70">
             {storeInfo.schedule.map((s) => (
               <li key={s.days}>
-                <span className="text-brand-cream/90">{s.days}:</span>{" "}
-                {s.hours}
+                <span className="text-brand-cream/90">{s.days}:</span> {s.hours}
               </li>
             ))}
           </ul>

@@ -1,0 +1,256 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { formatDateTime } from "@/lib/business-day";
+import { formatQty } from "@/lib/quantity";
+import { notifyStockChanged } from "@/lib/stock-events";
+import { Purchase } from "@/types";
+
+function PendingPurchase({
+  purchase,
+  onReceived,
+}: {
+  purchase: Purchase;
+  onReceived: (uncounted: string[]) => void;
+}) {
+  const router = useRouter();
+  const [mode, setMode] = useState<"idle" | "receiving" | "cancelling">("idle");
+  const [received, setReceived] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      purchase.items.map((i) => [i.productId, String(i.quantity)])
+    )
+  );
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function send(body: object) {
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/purchases/${purchase.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error ?? "No se pudo guardar.");
+      onReceived(data.uncounted ?? []);
+      notifyStockChanged();
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Ocurrió un error.");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <li className="rounded-2xl border border-brand-yellow/30 p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="font-display text-lg font-bold text-brand-cream">
+          {purchase.supplier}
+        </h3>
+        <span className="text-sm text-brand-cream/60">
+          Encargado el {formatDateTime(purchase.createdAt)}
+        </span>
+      </div>
+      {purchase.note && (
+        <p className="mt-1 text-sm text-brand-cream/70">{purchase.note}</p>
+      )}
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          send({
+            action: "recibir",
+            received: purchase.items.map((i) => ({
+              productId: i.productId,
+              quantity: Number(received[i.productId]),
+            })),
+          });
+        }}
+      >
+        <ul className="mt-3 divide-y divide-brand-yellow/10 text-sm">
+          {purchase.items.map((i) => (
+            <li
+              key={i.productId}
+              className="flex items-center justify-between gap-3 py-2"
+            >
+              <span className="text-brand-cream">
+                {formatQty(i.quantity)}× {i.name}
+              </span>
+              {mode === "receiving" && (
+                <label className="flex items-center gap-2 text-brand-cream/70">
+                  Llegaron
+                  <input
+                    required
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    step="any"
+                    value={received[i.productId]}
+                    aria-label={`Llegaron de ${i.name}`}
+                    onChange={(e) =>
+                      setReceived((r) => ({
+                        ...r,
+                        [i.productId]: e.target.value,
+                      }))
+                    }
+                    className="w-24 rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-1.5 text-brand-cream focus:border-brand-yellow focus:outline-none"
+                  />
+                </label>
+              )}
+            </li>
+          ))}
+        </ul>
+
+        {error && (
+          <p role="alert" className="mt-2 text-sm text-brand-red">
+            {error}
+          </p>
+        )}
+        <div className="mt-3 flex flex-wrap items-center gap-4">
+          {mode === "idle" && (
+            <>
+              <button
+                key="receive"
+                type="button"
+                onClick={() => setMode("receiving")}
+                className="rounded-full bg-brand-yellow px-5 py-2 font-display font-bold text-brand-ink"
+              >
+                Llegó
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("cancelling")}
+                className="text-sm text-brand-red hover:underline"
+              >
+                Cancelar encargo
+              </button>
+            </>
+          )}
+          {mode === "receiving" && (
+            <>
+              <button
+                key="confirm"
+                type="submit"
+                disabled={saving}
+                className="rounded-full bg-brand-yellow px-5 py-2 font-display font-bold text-brand-ink disabled:opacity-60"
+              >
+                {saving ? "Guardando..." : "Sumar al stock"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("idle")}
+                className="text-sm text-brand-cream/70 hover:underline"
+              >
+                Volver
+              </button>
+            </>
+          )}
+          {mode === "cancelling" && (
+            <>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => send({ action: "cancelar" })}
+                className="text-sm font-bold text-brand-red hover:underline disabled:opacity-60"
+              >
+                Sí, cancelar el encargo
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("idle")}
+                className="text-sm text-brand-cream/70 hover:underline"
+              >
+                No
+              </button>
+            </>
+          )}
+        </div>
+      </form>
+    </li>
+  );
+}
+
+export default function PurchaseList({ purchases }: { purchases: Purchase[] }) {
+  const [uncounted, setUncounted] = useState<string[]>([]);
+  const pending = purchases.filter((p) => p.status === "pendiente");
+  const closed = purchases.filter((p) => p.status !== "pendiente");
+
+  return (
+    <>
+      {uncounted.length > 0 && (
+        <p
+          role="alert"
+          className="mt-6 rounded-xl border border-brand-red/40 bg-brand-red/10 px-4 py-3 text-sm text-brand-cream"
+        >
+          El encargo quedó recibido, pero estos productos están sin contar y no
+          se sumaron: {uncounted.join(", ")}. Contalos en Stock.
+        </p>
+      )}
+
+      <section className="mt-10">
+        <h2 className="font-display text-2xl font-bold text-brand-cream">
+          Por llegar
+        </h2>
+        {pending.length === 0 ? (
+          <p className="mt-3 text-brand-cream/60">
+            No hay encargos pendientes.
+          </p>
+        ) : (
+          <ul className="mt-4 grid gap-4 md:grid-cols-2 md:items-start">
+            {pending.map((p) => (
+              <PendingPurchase
+                key={p.id}
+                purchase={p}
+                onReceived={setUncounted}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {closed.length > 0 && (
+        <section className="mt-10">
+          <h2 className="font-display text-2xl font-bold text-brand-cream">
+            Anteriores
+          </h2>
+          <ul className="mt-4 divide-y divide-brand-yellow/10 rounded-2xl border border-brand-yellow/15 text-sm">
+            {closed.map((p) => (
+              <li
+                key={p.id}
+                className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:gap-4"
+              >
+                <span className="w-28 shrink-0 text-brand-cream/60">
+                  {formatDateTime(p.closedAt ?? p.createdAt)}
+                </span>
+                <span className="w-40 shrink-0 font-semibold text-brand-cream">
+                  {p.supplier}
+                </span>
+                <span className="flex-1 text-brand-cream/80">
+                  {p.items
+                    .map((i) =>
+                      p.status === "recibido" && i.received !== i.quantity
+                        ? `${i.name}: ${formatQty(i.received ?? 0)} de ${formatQty(i.quantity)}`
+                        : `${formatQty(i.quantity)}× ${i.name}`
+                    )
+                    .join(", ")}
+                </span>
+                <span
+                  className={
+                    p.status === "recibido"
+                      ? "font-semibold text-green-400 light:text-green-700"
+                      : "font-semibold text-brand-red"
+                  }
+                >
+                  {p.status === "recibido" ? "Recibido" : "Cancelado"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}

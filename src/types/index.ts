@@ -1,3 +1,5 @@
+import { StoreId } from "@/data/stores";
+
 export type Category = {
   slug: string;
   name: string;
@@ -19,8 +21,76 @@ export type Product = {
   onSale: boolean;
   originalPrice?: number; // precio "antes de la oferta", para mostrar el descuento
   active: boolean;
+  soldOutAt: StoreId[]; // locales donde se agotó; "sin contar" no es agotado
   createdAt: string;
   updatedAt: string;
+};
+
+export type StockSection = "mercaderia" | "descartables";
+
+/** Datos internos del panel: no se mandan a la tienda pública. */
+export type AdminProduct = Product & {
+  section: StockSection;
+  alertName?: string; // en plural, para el aviso: "cajas de pizza"
+};
+
+/** Un producto con sus cantidades en un local. */
+export type StoreProduct = AdminProduct & {
+  stock: number | null; // null = sin contar
+  minStock: number | null; // null = sin alerta
+};
+
+export type StockMovementType =
+  | "ingreso"
+  | "conteo"
+  | "venta"
+  | "venta_anulada"
+  | "pedido"
+  | "pedido_cancelado"
+  | "encargo";
+
+export type StockMovement = {
+  id: number;
+  productId: string;
+  storeId: StoreId;
+  createdAt: string;
+  type: StockMovementType;
+  delta: number;
+  stockAfter: number;
+  note?: string;
+  refId?: string; // id de la venta, el pedido o el encargo
+};
+
+export type StockAlert = {
+  productId: string;
+  storeId: StoreId;
+  message: string;
+  stock: number;
+  section: StockSection;
+};
+
+export type SaleItem = {
+  productId: string;
+  name: string;
+  section: StockSection;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+  pricingMode: "retail" | "wholesale";
+};
+
+export type Sale = {
+  id: string;
+  storeId: StoreId;
+  createdAt: string;
+  items: SaleItem[];
+  total: number;
+  voidedAt?: string;
+};
+
+export type DayTotals = Record<StockSection, number> & {
+  total: number;
+  count: number;
 };
 
 export type ProductInput = {
@@ -82,6 +152,7 @@ export type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
 
 export type Order = {
   id: string;
+  storeId?: StoreId; // los pedidos viejos no lo tienen
   createdAt: string;
   customerName: string;
   customerPhone: string;
@@ -101,4 +172,23 @@ export type Order = {
   mpPaymentId?: string;
   refunds: OrderRefund[];
   refundedAmount: number;
+};
+
+export type PurchaseItem = {
+  productId: string;
+  name: string;
+  quantity: number;
+  received?: number;
+};
+
+/** Encargo a un proveedor. */
+export type Purchase = {
+  id: string;
+  createdAt: string;
+  storeId: StoreId;
+  supplier: string;
+  note?: string;
+  status: "pendiente" | "recibido" | "cancelado";
+  closedAt?: string;
+  items: PurchaseItem[];
 };

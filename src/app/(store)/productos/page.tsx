@@ -19,9 +19,10 @@ export default async function ProductosPage({
       </p>
 
       <ProductsBrowser
+        key={`${categoria}|${buscar}`}
         products={products}
         initialCategory={categoria}
-        initialSearch={buscar}
+        search={buscar}
       />
     </div>
   );

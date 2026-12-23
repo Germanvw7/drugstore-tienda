@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { categories } from "@/data/categories";
+import { StoreId, stores } from "@/data/stores";
 import { Product } from "@/types";
 
 export default function ProductForm({ product }: { product?: Product }) {
@@ -10,17 +11,21 @@ export default function ProductForm({ product }: { product?: Product }) {
   const isEdit = Boolean(product);
 
   const [name, setName] = useState(product?.name ?? "");
-  const [category, setCategory] = useState(product?.category ?? categories[0].slug);
+  const [category, setCategory] = useState(
+    product?.category ?? categories[0].slug
+  );
   const [description, setDescription] = useState(product?.description ?? "");
   const [unit, setUnit] = useState(product?.unit ?? "unidad");
   const [retailPrice, setRetailPrice] = useState(
-    product ? String(product.retailPrice) : ""
+    product && product.retailPrice > 0 ? String(product.retailPrice) : ""
   );
   const [wholesalePrice, setWholesalePrice] = useState(
     product?.wholesalePrice !== undefined ? String(product.wholesalePrice) : ""
   );
   const [wholesaleMinQty, setWholesaleMinQty] = useState(
-    product?.wholesaleMinQty !== undefined ? String(product.wholesaleMinQty) : ""
+    product?.wholesaleMinQty !== undefined
+      ? String(product.wholesaleMinQty)
+      : ""
   );
   const [featured, setFeatured] = useState(product?.featured ?? false);
   const [onSale, setOnSale] = useState(product?.onSale ?? false);
@@ -28,6 +33,9 @@ export default function ProductForm({ product }: { product?: Product }) {
     product?.originalPrice !== undefined ? String(product.originalPrice) : ""
   );
   const [active, setActive] = useState(product?.active ?? true);
+  const [initialStock, setInitialStock] = useState<
+    Partial<Record<StoreId, string>>
+  >({});
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,13 +51,21 @@ export default function ProductForm({ product }: { product?: Product }) {
       description,
       unit,
       retailPrice: Number(retailPrice),
-      wholesalePrice: wholesalePrice === "" ? undefined : Number(wholesalePrice),
+      wholesalePrice:
+        wholesalePrice === "" ? undefined : Number(wholesalePrice),
       wholesaleMinQty:
         wholesaleMinQty === "" ? undefined : Number(wholesaleMinQty),
       featured,
       onSale,
       originalPrice: originalPrice === "" ? undefined : Number(originalPrice),
       active,
+      initialStock: isEdit
+        ? undefined
+        : stores.flatMap((s) =>
+            initialStock[s.id]
+              ? [{ storeId: s.id, quantity: Number(initialStock[s.id]) }]
+              : []
+          ),
     };
 
     try {
@@ -179,6 +195,36 @@ export default function ProductForm({ product }: { product?: Product }) {
         </div>
       </div>
 
+      {!isEdit && (
+        <fieldset className="rounded-lg border border-brand-yellow/20 p-4">
+          <legend className="px-1 text-sm font-semibold text-brand-cream/80">
+            ¿Cuántos hay ahora?
+          </legend>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {stores.map((s) => (
+              <label key={s.id} className="text-sm text-brand-cream/80">
+                {s.address}
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step="any"
+                  value={initialStock[s.id] ?? ""}
+                  onChange={(e) =>
+                    setInitialStock((v) => ({ ...v, [s.id]: e.target.value }))
+                  }
+                  placeholder="Sin contar"
+                  className="mt-1 w-full rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none"
+                />
+              </label>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-brand-cream/50">
+            Si lo dejás vacío queda “sin contar” y lo cargás después en Stock.
+          </p>
+        </fieldset>
+      )}
+
       <div className="rounded-lg border border-brand-red/30 bg-brand-red/5 p-4">
         <label className="flex items-center gap-2 text-sm font-semibold text-brand-cream">
           <input
@@ -190,9 +236,8 @@ export default function ProductForm({ product }: { product?: Product }) {
           🔥 Marcar como oferta
         </label>
         <p className="mt-1 text-xs text-brand-cream/50">
-          Aparece en la página de Ofertas y en el bloque de ofertas del
-          Inicio. Si cargás un precio anterior, se muestra tachado junto al
-          descuento.
+          Aparece en la página de Ofertas y en el bloque de ofertas del Inicio.
+          Si cargás un precio anterior, se muestra tachado junto al descuento.
         </p>
         <div className="mt-3 max-w-[220px]">
           <label className="mb-1 block text-sm font-semibold text-brand-cream/80">
@@ -249,7 +294,11 @@ export default function ProductForm({ product }: { product?: Product }) {
           disabled={submitting}
           className="rounded-full bg-brand-yellow px-6 py-2.5 font-display font-bold text-brand-ink disabled:opacity-60"
         >
-          {submitting ? "Guardando..." : isEdit ? "Guardar cambios" : "Crear producto"}
+          {submitting
+            ? "Guardando..."
+            : isEdit
+              ? "Guardar cambios"
+              : "Crear producto"}
         </button>
         <button
           type="button"

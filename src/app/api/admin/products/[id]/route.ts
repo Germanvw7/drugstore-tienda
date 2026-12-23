@@ -1,9 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  deleteProduct,
-  getProductById,
-  updateProduct,
-} from "@/lib/products";
+import { deleteProduct, getProductById, updateProduct } from "@/lib/products";
 import { parseProductInput } from "@/lib/validate-product";
 
 export async function GET(
@@ -31,7 +27,10 @@ export async function PUT(
   const input = parseProductInput(body);
   if (!input) {
     return NextResponse.json(
-      { error: "Datos de producto inválidos." },
+      {
+        error:
+          "Datos de producto inválidos. Revisá el nombre y el precio: sin precio no se puede mostrar en la tienda.",
+      },
       { status: 400 }
     );
   }

@@ -17,14 +17,17 @@ export default function AdminNav() {
   }
 
   const links = [
+    { href: "/admin/stock", label: "Stock" },
+    { href: "/admin/ventas", label: "Ventas" },
+    { href: "/admin/encargos", label: "Encargos" },
     { href: "/admin/productos", label: "Productos" },
     { href: "/admin/pedidos", label: "Pedidos" },
   ];
 
   return (
     <header className="border-b border-brand-yellow/15 bg-brand-black-soft">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-        <div className="flex items-center gap-6">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <span className="font-display font-extrabold text-brand-yellow">
             Panel · Drugstore
           </span>

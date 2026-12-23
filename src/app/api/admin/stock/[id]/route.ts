@@ -1,0 +1,77 @@
+import { NextRequest, NextResponse } from "next/server";
+import { isStoreId } from "@/data/stores";
+import { getAdminProduct } from "@/lib/products";
+import { parseQty } from "@/lib/quantity";
+import { addIncoming, setCount, setStockAlert, StockError } from "@/lib/stock";
+
+type Context = { params: Promise<{ id: string }> };
+
+function badRequest(error: string) {
+  return NextResponse.json({ error }, { status: 400 });
+}
+
+/** Ingreso de mercadería o corrección por conteo. */
+export async function POST(req: NextRequest, { params }: Context) {
+  const { id } = await params;
+  if (!getAdminProduct(id)) {
+    return NextResponse.json({ error: "No encontrado." }, { status: 404 });
+  }
+
+  const body = await req.json().catch(() => null);
+  const storeId = body?.storeId;
+  if (!isStoreId(storeId)) return badRequest("Elegí el local.");
+  const note =
+    typeof body?.note === "string" && body.note.trim()
+      ? body.note.trim().slice(0, 200)
+      : undefined;
+
+  try {
+    if (body?.type === "ingreso") {
+      const quantity = parseQty(body.quantity, "positive");
+      if (quantity === null)
+        return badRequest("Ingresá una cantidad mayor a cero.");
+      addIncoming(id, storeId, quantity, note);
+    } else if (body?.type === "conteo") {
+      const quantity = parseQty(body.quantity, "zero");
+      if (quantity === null)
+        return badRequest("Ingresá la cantidad que contaste.");
+      setCount(id, storeId, quantity, note);
+    } else {
+      return badRequest("Movimiento inválido.");
+    }
+  } catch (err) {
+    if (err instanceof StockError) {
+      return NextResponse.json({ error: err.message }, { status: 409 });
+    }
+    throw err;
+  }
+
+  return NextResponse.json({ ok: true });
+}
+
+/** Mínimo para la alerta y cómo nombrar el producto en el aviso. */
+export async function PATCH(req: NextRequest, { params }: Context) {
+  const { id } = await params;
+  if (!getAdminProduct(id)) {
+    return NextResponse.json({ error: "No encontrado." }, { status: 404 });
+  }
+
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== "object") return badRequest("Cuerpo inválido.");
+
+  if (!isStoreId(body.storeId)) return badRequest("Elegí el local.");
+
+  let minStock: number | null = null;
+  if (body.minStock !== null) {
+    minStock = parseQty(body.minStock, "positive");
+    if (minStock === null)
+      return badRequest("El mínimo tiene que ser mayor a cero.");
+  }
+  const alertName =
+    typeof body.alertName === "string" && body.alertName.trim()
+      ? body.alertName.trim().slice(0, 80)
+      : null;
+
+  setStockAlert(id, body.storeId, minStock, alertName);
+  return NextResponse.json({ ok: true });
+}

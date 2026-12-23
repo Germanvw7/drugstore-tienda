@@ -4,7 +4,14 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCartStore } from "@/lib/cart-store";
-import { formatCurrency, isWholesale, lineTotalFor, unitPriceFor } from "@/lib/price";
+import {
+  formatCurrency,
+  isWholesale,
+  lineTotalFor,
+  unitPriceFor,
+} from "@/lib/price";
+import { stores, storeAddress } from "@/data/stores";
+import { useShop } from "@/lib/shop-store";
 import { storeInfo } from "@/data/store-info";
 import { DeliveryMethod, PaymentMethod, SubstitutionPolicy } from "@/types";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -15,11 +22,13 @@ export default function CheckoutPage() {
   const subtotal = useCartStore((s) => s.subtotal());
   const clear = useCartStore((s) => s.clear);
   const mounted = useHydrated();
+  const { storeId, setStoreId } = useShop();
 
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
-  const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>("retiro");
+  const [deliveryMethod, setDeliveryMethod] =
+    useState<DeliveryMethod>("retiro");
   const [address, setAddress] = useState("");
   const [notes, setNotes] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("efectivo");
@@ -41,6 +50,10 @@ export default function CheckoutPage() {
     setError(null);
 
     if (items.length === 0) return;
+    if (!storeId) {
+      setError("Elegí a qué local le comprás.");
+      return;
+    }
     if (deliveryMethod === "envio" && address.trim().length < 5) {
       setError("Ingresá una dirección de entrega válida.");
       return;
@@ -52,6 +65,7 @@ export default function CheckoutPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          storeId,
           customerName,
           customerPhone,
           customerEmail: customerEmail || undefined,
@@ -152,8 +166,37 @@ export default function CheckoutPage() {
 
           <div>
             <h2 className="font-display font-bold text-brand-cream">
-              Entrega
+              ¿A qué local le comprás?
             </h2>
+            <div
+              role="radiogroup"
+              aria-label="Local"
+              className="mt-3 grid gap-3 sm:grid-cols-2"
+            >
+              {stores.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={s.id === storeId}
+                  onClick={() => {
+                    setStoreId(s.id);
+                    setError(null);
+                  }}
+                  className={`rounded-lg border px-4 py-3 text-left font-semibold text-brand-cream transition-colors ${
+                    s.id === storeId
+                      ? "border-brand-yellow bg-brand-yellow/10"
+                      : "border-brand-yellow/20 bg-brand-black-soft"
+                  }`}
+                >
+                  📍 {s.address}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <h2 className="font-display font-bold text-brand-cream">Entrega</h2>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <button
                 type="button"
@@ -168,7 +211,7 @@ export default function CheckoutPage() {
                   🏪 Retiro en el local
                 </span>
                 <span className="text-xs text-brand-cream/60">
-                  {storeInfo.address}
+                  {storeId ? storeAddress(storeId) : "Elegí primero el local"}
                 </span>
               </button>
               <button
@@ -227,7 +270,9 @@ export default function CheckoutPage() {
             </div>
             {paymentMethod !== "mercadopago" && (
               <p className="mt-2 text-xs text-brand-cream/50">
-                Coordinamos el pago por {paymentMethod === "efectivo" ? "efectivo" : "transferencia"} al confirmar el pedido.
+                Coordinamos el pago por{" "}
+                {paymentMethod === "efectivo" ? "efectivo" : "transferencia"} al
+                confirmar el pedido.
               </p>
             )}
           </div>
@@ -258,7 +303,11 @@ export default function CheckoutPage() {
                     label: "🚫 No reemplazarlo",
                     hint: "Lo sacamos del pedido y se descuenta del total.",
                   },
-                ] as { value: SubstitutionPolicy; label: string; hint: string }[]
+                ] as {
+                  value: SubstitutionPolicy;
+                  label: string;
+                  hint: string;
+                }[]
               ).map((opt) => (
                 <button
                   key={opt.value}
@@ -301,9 +350,7 @@ export default function CheckoutPage() {
         </form>
 
         <aside className="h-fit rounded-2xl border border-brand-yellow/15 bg-brand-black-soft p-5">
-          <h2 className="font-display font-bold text-brand-cream">
-            Resumen
-          </h2>
+          <h2 className="font-display font-bold text-brand-cream">Resumen</h2>
           <ul className="mt-3 flex flex-col gap-2 text-sm">
             {items.map((item) => (
               <li key={item.productId} className="flex justify-between gap-2">
@@ -323,7 +370,9 @@ export default function CheckoutPage() {
             </div>
             <div className="flex justify-between text-brand-cream/70">
               <span>Envío</span>
-              <span>{deliveryFee === 0 ? "Gratis" : formatCurrency(deliveryFee)}</span>
+              <span>
+                {deliveryFee === 0 ? "Gratis" : formatCurrency(deliveryFee)}
+              </span>
             </div>
             <div className="flex justify-between pt-2 font-display text-lg font-extrabold text-brand-yellow">
               <span>Total</span>

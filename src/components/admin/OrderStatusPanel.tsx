@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Order, OrderStatus } from "@/types";
+import { notifyStockChanged } from "@/lib/stock-events";
 import { orderStatusLabel, orderStatusOrder } from "@/lib/order-labels";
 
 export default function OrderStatusPanel({ order }: { order: Order }) {
@@ -25,6 +26,7 @@ export default function OrderStatusPanel({ order }: { order: Order }) {
       });
       if (!res.ok) throw new Error("No se pudo actualizar el pedido.");
       setSaved(true);
+      notifyStockChanged();
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ocurrió un error.");
@@ -55,6 +57,16 @@ export default function OrderStatusPanel({ order }: { order: Order }) {
               </option>
             ))}
           </select>
+          {status === "cancelado" && order.status !== "cancelado" && (
+            <p className="mt-1 text-xs text-brand-cream/60">
+              Al guardar, los productos de este pedido vuelven al stock.
+            </p>
+          )}
+          {status !== "cancelado" && order.status === "cancelado" && (
+            <p className="mt-1 text-xs text-brand-cream/60">
+              Al guardar, los productos se descuentan otra vez del stock.
+            </p>
+          )}
         </div>
 
         <div>
@@ -77,7 +89,9 @@ export default function OrderStatusPanel({ order }: { order: Order }) {
 
         {error && <p className="text-sm text-brand-red">{error}</p>}
         {saved && !error && (
-          <p className="text-sm text-green-400 light:text-green-700">Guardado.</p>
+          <p className="text-sm text-green-400 light:text-green-700">
+            Guardado.
+          </p>
         )}
 
         <button

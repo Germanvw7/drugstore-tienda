@@ -21,6 +21,7 @@ export const metadata: Metadata = {
   title: `${storeInfo.name} | ${storeInfo.tagline}`,
   description:
     "Kiosco, almacén, bebidas y comida. Pedí online por menor o por mayor y retirá en el local o recibilo por envío a domicilio.",
+  appleWebApp: { capable: true, title: storeInfo.name },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
