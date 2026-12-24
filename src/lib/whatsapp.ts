@@ -57,6 +57,14 @@ export function readyMessage(order: Contact, storeId: StoreId): string {
   return `${greeting(order)} ${ready} ${payment}`;
 }
 
+export function onTheWayMessage(order: Contact): string {
+  const payment =
+    order.paymentStatus === "paid"
+      ? "Ya está pago."
+      : `El total es ${formatCurrency(order.total)}.`;
+  return `${greeting(order)} Ya salió para tu casa. ${payment}`;
+}
+
 export function missingMessage(order: Contact, names: string[]): string {
   return `${greeting(order)} No nos queda: ${names.join(", ")}. ¿Querés que te mandemos algo similar o lo sacamos del pedido?`;
 }

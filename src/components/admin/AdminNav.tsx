@@ -29,7 +29,7 @@ export default function AdminNav() {
   ];
 
   return (
-    <header className="border-b border-brand-yellow/15 bg-brand-black-soft">
+    <header className="print:hidden border-b border-brand-yellow/15 bg-brand-black-soft">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <span className="font-display font-extrabold text-brand-yellow">

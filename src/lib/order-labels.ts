@@ -34,6 +34,7 @@ export const orderStatusLabel: Record<string, string> = {
   nuevo: "Nuevo",
   en_preparacion: "En preparación",
   listo: "Listo",
+  en_camino: "En camino",
   entregado: "Entregado",
   cancelado: "Cancelado",
 };
@@ -42,6 +43,7 @@ export const orderStatusOrder = [
   "nuevo",
   "en_preparacion",
   "listo",
+  "en_camino",
   "entregado",
   "cancelado",
 ] as const;

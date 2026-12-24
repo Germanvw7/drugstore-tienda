@@ -15,6 +15,7 @@ const groups: { status: StaffOrder["status"]; title: string }[] = [
   { status: "nuevo", title: "Para armar" },
   { status: "en_preparacion", title: "Armándose" },
   { status: "listo", title: "Listos para entregar" },
+  { status: "en_camino", title: "En camino" },
 ];
 
 export default async function StaffOrdersPage() {

@@ -72,7 +72,7 @@ export default async function OrderPage({
   }
 
   // Mientras se arma, lo que falta todavía puede cambiar.
-  const prepared = order.status === "listo" || order.status === "entregado";
+  const prepared = ["listo", "en_camino", "entregado"].includes(order.status);
   const missing = prepared ? order.missingAmount : 0;
 
   const { preparation } = order;

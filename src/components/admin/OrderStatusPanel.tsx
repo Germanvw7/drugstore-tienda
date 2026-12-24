@@ -51,11 +51,15 @@ export default function OrderStatusPanel({ order }: { order: Order }) {
             onChange={(e) => setStatus(e.target.value as OrderStatus)}
             className="w-full rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream focus:border-brand-yellow focus:outline-none"
           >
-            {orderStatusOrder.map((s) => (
-              <option key={s} value={s}>
-                {orderStatusLabel[s]}
-              </option>
-            ))}
+            {orderStatusOrder
+              .filter(
+                (s) => s !== "en_camino" || order.deliveryMethod === "envio"
+              )
+              .map((s) => (
+                <option key={s} value={s}>
+                  {orderStatusLabel[s]}
+                </option>
+              ))}
           </select>
           {status === "cancelado" && order.status !== "cancelado" && (
             <p className="mt-1 text-xs text-brand-cream/60">

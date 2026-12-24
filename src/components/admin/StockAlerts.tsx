@@ -58,7 +58,7 @@ export default function StockAlerts() {
     <div
       role="status"
       aria-label="Alertas de stock"
-      className="border-b border-brand-red/40 bg-brand-red/10"
+      className="print:hidden border-b border-brand-red/40 bg-brand-red/10"
     >
       <div className="mx-auto max-w-6xl px-4 py-3">
         <ul className="flex flex-col gap-1.5">

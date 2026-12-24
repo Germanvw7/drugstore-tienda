@@ -4,7 +4,7 @@ import type { Db } from "@/lib/db";
 
 // Hay que subirla con cada cambio de tablas o de catálogo: mientras coincida
 // con la guardada en la base, no se vuelve a revisar nada.
-const SCHEMA_VERSION = 14;
+const SCHEMA_VERSION = 15;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)`,
@@ -188,6 +188,7 @@ const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
   ["products", "unitsPerBox", "REAL"],
   ["orders", "preparationJson", "TEXT NOT NULL DEFAULT '{}'"],
   ["orders", "preparedBy", "TEXT"],
+  ["orders", "deliveredBy", "TEXT"],
   ["orders", "notifiedAt", "TEXT"],
   ["orders", "cashWith", "REAL"],
   ["stock_movements", "staffName", "TEXT"],

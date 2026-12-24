@@ -26,6 +26,7 @@ export async function PATCH(
     } else if (
       body?.status === "listo" ||
       body?.status === "en_preparacion" ||
+      body?.status === "en_camino" ||
       body?.status === "entregado"
     ) {
       await moveOrder(id, body.status, staff);

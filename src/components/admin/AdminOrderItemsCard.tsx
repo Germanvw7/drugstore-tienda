@@ -63,6 +63,7 @@ export default function AdminOrderItemsCard({ order }: { order: Order }) {
       {order.preparedBy && (
         <p className="text-sm text-brand-cream/60">
           Lo arma {order.preparedBy}
+          {order.deliveredBy && ` · Lo entrega ${order.deliveredBy}`}
         </p>
       )}
 

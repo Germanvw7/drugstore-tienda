@@ -17,6 +17,7 @@ const statusBadgeClass: Record<string, string> = {
   nuevo: "bg-blue-500/15 text-blue-400 light:text-blue-700",
   en_preparacion: "bg-yellow-500/15 text-yellow-400 light:text-yellow-700",
   listo: "bg-purple-500/15 text-purple-400 light:text-purple-700",
+  en_camino: "bg-orange-500/15 text-orange-400 light:text-orange-700",
   entregado: "bg-green-500/15 text-green-400 light:text-green-700",
   cancelado: "bg-red-500/15 text-red-400 light:text-red-700",
 };

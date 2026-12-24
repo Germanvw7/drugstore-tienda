@@ -6,7 +6,8 @@ import ThemeToggle from "@/components/ThemeToggle";
 
 const links = [
   { href: "/equipo/pedidos", label: "Pedidos" },
-  { href: "/equipo/mercaderia", label: "Cargar mercadería" },
+  { href: "/equipo/reparto", label: "Reparto" },
+  { href: "/equipo/mercaderia", label: "Mercadería" },
 ];
 
 export default function StaffNav({
@@ -26,7 +27,7 @@ export default function StaffNav({
   }
 
   return (
-    <header className="border-b border-brand-yellow/15 bg-brand-black-soft">
+    <header className="print:hidden border-b border-brand-yellow/15 bg-brand-black-soft">
       <div className="mx-auto max-w-2xl px-4 pt-3">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">

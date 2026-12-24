@@ -1,15 +1,9 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { getOrder, setOrderPaymentStatus, setOrderStatus } from "@/lib/orders";
+import { orderStatusOrder } from "@/lib/order-labels";
 import { notifyOrder } from "@/lib/push";
 import { OrderStatus, PaymentStatus } from "@/types";
 
-const VALID_STATUSES: OrderStatus[] = [
-  "nuevo",
-  "en_preparacion",
-  "listo",
-  "entregado",
-  "cancelado",
-];
 const VALID_PAYMENT_STATUSES: PaymentStatus[] = [
   "pending",
   "paid",
@@ -50,7 +44,10 @@ export async function PATCH(
   };
 
   if (status !== undefined) {
-    if (!VALID_STATUSES.includes(status as OrderStatus)) {
+    if (
+      !orderStatusOrder.includes(status as OrderStatus) ||
+      (status === "en_camino" && order.deliveryMethod !== "envio")
+    ) {
       return NextResponse.json({ error: "Estado inválido." }, { status: 400 });
     }
     await setOrderStatus(id, status as OrderStatus);

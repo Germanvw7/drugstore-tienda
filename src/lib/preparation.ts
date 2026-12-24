@@ -8,7 +8,7 @@ import { Order, PreparationMark, Staff, StaffOrder } from "@/types";
 export class PreparationError extends Error {}
 
 /** Lo que necesita quien arma el pedido, y nada más. */
-function toStaffOrder(order: Order): StaffOrder {
+export function toStaffOrder(order: Order): StaffOrder {
   return {
     id: order.id,
     createdAt: order.createdAt,
@@ -23,6 +23,7 @@ function toStaffOrder(order: Order): StaffOrder {
     paymentStatus: order.paymentStatus,
     total: netTotal(order),
     preparedBy: order.preparedBy,
+    deliveredBy: order.deliveredBy,
     cashWith: order.cashWith,
     toRefund: refundDue(order) > 0,
     hasAlcohol: order.items.some((i) => i.alcohol),
@@ -93,7 +94,7 @@ export async function markItem(
 ) {
   await transaction(async () => {
     const order = await openOrder(id, staff);
-    if (order.status === "listo") {
+    if (order.status === "listo" || order.status === "en_camino") {
       throw new PreparationError("El pedido ya está marcado como listo.");
     }
     if (!order.items.some((i) => i.productId === productId)) {
@@ -118,7 +119,7 @@ export async function markItem(
 /** Los pasos que puede dar un empleado. Cancelar queda para los dueños. */
 export async function moveOrder(
   id: string,
-  to: "listo" | "en_preparacion" | "entregado",
+  to: "listo" | "en_preparacion" | "en_camino" | "entregado",
   staff: Staff
 ) {
   await transaction(async () => {
@@ -126,12 +127,19 @@ export async function moveOrder(
     if (order.status === to) return;
     if (
       to === "listo" &&
+      order.status !== "en_camino" &&
       !order.items.every((i) => order.preparation[i.productId])
     ) {
       throw new PreparationError("Todavía hay productos sin marcar.");
     }
-    if (to === "entregado") {
-      if (order.status !== "listo") {
+    if (to === "en_preparacion" && order.status === "en_camino") {
+      throw new PreparationError("El pedido ya salió para entregarse.");
+    }
+    if (to === "en_camino" && order.deliveryMethod !== "envio") {
+      throw new PreparationError("Este pedido lo retira el cliente.");
+    }
+    if (to === "en_camino" || to === "entregado") {
+      if (order.status !== "listo" && order.status !== "en_camino") {
         throw new PreparationError("Primero marcá el pedido como listo.");
       }
       if (
@@ -144,5 +152,9 @@ export async function moveOrder(
       }
     }
     await setOrderStatus(id, to);
+    await db.run(`UPDATE orders SET deliveredBy = ? WHERE id = ?`, [
+      to === "en_camino" || to === "entregado" ? staff.name : null,
+      id,
+    ]);
   });
 }

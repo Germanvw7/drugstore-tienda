@@ -61,6 +61,12 @@ export default async function AdminOrderDetailPage({
         {formatDateTime(order.createdAt)}
         {order.storeId && ` · 📍 ${storeAddress(order.storeId)}`}
       </p>
+      <Link
+        href={`/admin/pedidos/${order.id}/imprimir`}
+        className="mt-2 inline-block text-sm font-semibold text-brand-yellow"
+      >
+        Imprimir el pedido →
+      </Link>
 
       <div
         className={`mt-4 flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold ${substitutionBannerClass[order.substitutionPolicy]}`}

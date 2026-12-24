@@ -26,6 +26,7 @@ const STEPS: { status: OrderStatus; label: string }[] = [
   { status: "nuevo", label: "Sin empezar" },
   { status: "en_preparacion", label: "En preparación" },
   { status: "listo", label: "Listos" },
+  { status: "en_camino", label: "En camino" },
 ];
 
 /** "25 min" o "3 h", para ver de un vistazo cuánto espera un pedido. */
@@ -86,7 +87,7 @@ export default async function AdminHomePage() {
 
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         <Card title="Pedidos por entregar">
-          <div className="mt-3 grid grid-cols-3 gap-2">
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {STEPS.map(({ status, label }) => {
               const count = waiting.filter((o) => o.status === status).length;
               const urgent = status === "nuevo" && count > 0;

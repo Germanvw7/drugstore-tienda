@@ -88,6 +88,9 @@ clave. Entra por `/equipo` y solo puede:
 - **Armar los pedidos de su local**: tilda lo que va poniendo, marca lo que
   falta (se descuenta solo del total, salvo que ya esté pago) o reemplaza, y pasa el pedido a listo y a entregado. No puede cancelar ni
   reintegrar.
+- **Repartir los envíos**: en “Reparto” ve la dirección con el mapa, el teléfono
+  y cuánto cobrar. Al salir, el pedido pasa a “En camino” y el cliente lo ve.
+- **Imprimir un pedido**, también desde el panel de los dueños.
 - **Cargar la mercadería que llega**, por unidad o por caja. El historial de
   stock guarda quién hizo cada carga.
 - **Recibir un aviso en el celular** cuando entra un pedido de su local. Se

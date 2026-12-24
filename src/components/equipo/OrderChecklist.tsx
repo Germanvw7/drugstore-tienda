@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import WhatsAppLink from "@/components/WhatsAppLink";
@@ -26,7 +27,8 @@ export default function OrderChecklist({
   const [error, setError] = useState<string | null>(null);
 
   const closed = order.status === "entregado" || order.status === "cancelado";
-  const editable = !closed && order.status !== "listo";
+  const editable =
+    order.status === "nuevo" || order.status === "en_preparacion";
   const pending = order.items.filter((i) => !i.mark).length;
   const missing = order.items.filter((i) => i.mark === "falta");
 
@@ -191,6 +193,23 @@ export default function OrderChecklist({
             )}
           </>
         )}
+        {order.status === "listo" && order.deliveryMethod === "envio" && (
+          <Link
+            href="/equipo/reparto"
+            className={`block text-center ${primaryClass}`}
+          >
+            Ir a Reparto para llevarlo
+          </Link>
+        )}
+        {order.status === "en_camino" && (
+          <p className="text-center font-semibold text-brand-yellow">
+            Está en camino
+            {order.deliveredBy && `: lo lleva ${order.deliveredBy}`}.{" "}
+            <Link href="/equipo/reparto" className="underline">
+              Ver en Reparto
+            </Link>
+          </p>
+        )}
         {order.status === "listo" && (
           <>
             {readyLink && (
@@ -198,14 +217,16 @@ export default function OrderChecklist({
                 Avisarle por WhatsApp que está listo
               </WhatsAppLink>
             )}
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => save({ status: "entregado" })}
-              className={primaryClass}
-            >
-              Ya se entregó
-            </button>
+            {order.deliveryMethod === "retiro" && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => save({ status: "entregado" })}
+                className={primaryClass}
+              >
+                Ya se entregó
+              </button>
+            )}
             <button
               type="button"
               disabled={saving}

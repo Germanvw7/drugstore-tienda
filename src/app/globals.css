@@ -85,3 +85,10 @@ h4,
     font-size: 16px !important;
   }
 }
+
+/* En papel no se imprime el fondo oscuro. */
+@media print {
+  body {
+    background: white;
+  }
+}

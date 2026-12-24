@@ -323,7 +323,7 @@ export async function listOrdersCollected(
 /** Pedidos que faltan entregar, primero los que más esperan. */
 export async function listOpenOrders(): Promise<Order[]> {
   const rows = (await db.all(
-    `SELECT * FROM orders WHERE status IN ('nuevo', 'en_preparacion', 'listo')
+    `SELECT * FROM orders WHERE status IN ('nuevo', 'en_preparacion', 'listo', 'en_camino')
        ORDER BY createdAt`
   )) as RawOrderRow[];
   return rows.map(rowToOrder);
@@ -425,6 +425,7 @@ type RawOrderRow = {
   expiredAt: string | null;
   preparationJson: string;
   preparedBy: string | null;
+  deliveredBy: string | null;
   cashWith: number | null;
   collectedAt: string | null;
 };
@@ -456,6 +457,7 @@ function rowToOrder(row: RawOrderRow): Order {
     expiredAt: row.expiredAt ?? undefined,
     preparation: JSON.parse(row.preparationJson),
     preparedBy: row.preparedBy ?? undefined,
+    deliveredBy: row.deliveredBy ?? undefined,
     cashWith: row.cashWith ?? undefined,
     collectedAt: row.collectedAt ?? undefined,
   };

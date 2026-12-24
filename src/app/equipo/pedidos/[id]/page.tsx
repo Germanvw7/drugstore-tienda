@@ -58,6 +58,12 @@ export default async function StaffOrderPage({
           </p>
         )}
       </div>
+      <Link
+        href={`/equipo/pedidos/${order.id}/imprimir`}
+        className="mt-3 inline-block text-sm font-semibold text-brand-yellow"
+      >
+        Imprimir el pedido →
+      </Link>
       <OrderChecklist
         order={order}
         readyLink={whatsappLink(

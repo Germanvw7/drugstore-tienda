@@ -193,6 +193,7 @@ export type OrderStatus =
   | "nuevo"
   | "en_preparacion"
   | "listo"
+  | "en_camino" // solo los envíos
   | "entregado"
   | "cancelado";
 
@@ -250,6 +251,7 @@ export type Order = {
   expiredAt?: string; // se canceló solo porque nadie lo pagó
   preparation: Record<string, PreparationMark>; // por productId
   preparedBy?: string; // empleado que lo armó
+  deliveredBy?: string; // empleado que lo lleva o lo entregó
   cashWith?: number; // en efectivo: con cuánto paga
   collectedAt?: string; // cuándo entró la plata
 };
@@ -326,6 +328,7 @@ export type StaffOrder = Pick<
   | "paymentMethod"
   | "paymentStatus"
   | "preparedBy"
+  | "deliveredBy"
   | "cashWith"
 > & {
   total: number; // lo que hay que cobrar si no está pago

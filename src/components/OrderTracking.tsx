@@ -1,7 +1,13 @@
 import { awaitsPayment, trackingLabel } from "@/lib/order-labels";
 import { Order } from "@/types";
 
-const STEPS = ["nuevo", "en_preparacion", "listo", "entregado"] as const;
+const ALL_STEPS = [
+  "nuevo",
+  "en_preparacion",
+  "listo",
+  "en_camino",
+  "entregado",
+] as const;
 
 /** Los pasos del pedido, a medida que el local los marca. */
 export default function OrderTracking({ order }: { order: Order }) {
@@ -15,11 +21,14 @@ export default function OrderTracking({ order }: { order: Order }) {
     );
   }
 
-  const current = STEPS.indexOf(order.status);
+  const steps = ALL_STEPS.filter(
+    (s) => s !== "en_camino" || order.deliveryMethod === "envio"
+  );
+  const current = steps.indexOf(order.status);
   const awaitingPayment = awaitsPayment(order);
   return (
     <ol aria-label="Seguimiento del pedido" className="mt-6">
-      {STEPS.map((status, i) => {
+      {steps.map((status, i) => {
         const reached = i <= current && !awaitingPayment;
         return (
           <li
@@ -27,7 +36,7 @@ export default function OrderTracking({ order }: { order: Order }) {
             aria-current={i === current ? "step" : undefined}
             className="relative flex items-center gap-3 pb-4 last:pb-0"
           >
-            {i < STEPS.length - 1 && (
+            {i < steps.length - 1 && (
               <span
                 aria-hidden="true"
                 className={`absolute left-[13px] top-7 h-[calc(100%-1.75rem)] w-0.5 ${
