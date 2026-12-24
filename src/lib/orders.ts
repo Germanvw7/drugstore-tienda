@@ -103,8 +103,9 @@ export async function setOrderPreference(
 /** Se cobró el pedido entero por Mercado Pago con ese pago. */
 export async function setOrderPaid(orderId: string, paymentId: string) {
   await db.run(
-    `UPDATE orders SET paymentStatus = 'paid', mpPaymentId = ?, missingAmount = 0 WHERE id = ?`,
-    [paymentId, orderId]
+    `UPDATE orders SET paymentStatus = 'paid', mpPaymentId = ?, missingAmount = 0,
+       collectedAt = COALESCE(collectedAt, ?) WHERE id = ?`,
+    [paymentId, new Date().toISOString(), orderId]
   );
 }
 
@@ -140,14 +141,32 @@ export async function countWaitingOrders(phone: string): Promise<number> {
   return rows.filter((r) => digits(r.customerPhone) === digits(phone)).length;
 }
 
+/**
+ * Guarda cuándo entró la plata, para la caja: al confirmarse el pago o, en
+ * efectivo, al entregar. Conserva la primera fecha.
+ */
+async function updateCollectedAt(orderId: string) {
+  await db.run(
+    `UPDATE orders SET collectedAt = CASE
+       WHEN paymentStatus IN ('paid', 'refunded')
+         OR (paymentMethod = 'efectivo' AND status = 'entregado')
+       THEN COALESCE(collectedAt, ?) END
+     WHERE id = ?`,
+    [new Date().toISOString(), orderId]
+  );
+}
+
 export async function setOrderPaymentStatus(
   orderId: string,
   status: PaymentStatus
 ) {
-  await db.run(`UPDATE orders SET paymentStatus = ? WHERE id = ?`, [
-    status,
-    orderId,
-  ]);
+  await transaction(async () => {
+    await db.run(`UPDATE orders SET paymentStatus = ? WHERE id = ?`, [
+      status,
+      orderId,
+    ]);
+    await updateCollectedAt(orderId);
+  });
 }
 
 export async function setOrderStatus(orderId: string, status: OrderStatus) {
@@ -158,6 +177,7 @@ export async function setOrderStatus(orderId: string, status: OrderStatus) {
       status,
       orderId,
     ]);
+    await updateCollectedAt(orderId);
 
     if (status === "cancelado") {
       await restoreStock("pedido_cancelado", orderId);
@@ -250,6 +270,20 @@ export async function listOrdersBetween(
 ): Promise<Order[]> {
   const rows = (await db.all(
     `SELECT * FROM orders WHERE storeId = ? AND createdAt >= ? AND createdAt < ?`,
+    [storeId, from, to]
+  )) as RawOrderRow[];
+  return rows.map(rowToOrder);
+}
+
+/** Pedidos cuya plata entró entre dos momentos, sin los cancelados. */
+export async function listOrdersCollected(
+  storeId: StoreId,
+  from: string,
+  to: string
+): Promise<Order[]> {
+  const rows = (await db.all(
+    `SELECT * FROM orders WHERE storeId = ? AND collectedAt >= ? AND collectedAt < ?
+       AND status != 'cancelado' AND paymentStatus != 'refunded'`,
     [storeId, from, to]
   )) as RawOrderRow[];
   return rows.map(rowToOrder);
@@ -361,6 +395,7 @@ type RawOrderRow = {
   preparationJson: string;
   preparedBy: string | null;
   cashWith: number | null;
+  collectedAt: string | null;
 };
 
 function rowToOrder(row: RawOrderRow): Order {
@@ -391,5 +426,6 @@ function rowToOrder(row: RawOrderRow): Order {
     preparation: JSON.parse(row.preparationJson),
     preparedBy: row.preparedBy ?? undefined,
     cashWith: row.cashWith ?? undefined,
+    collectedAt: row.collectedAt ?? undefined,
   };
 }

@@ -28,6 +28,11 @@ Encargos se manejan por local, con un selector arriba. Desde ahí podés:
 - **Ventas**: ventas del mostrador, con precio mayorista automático y totales
   del día por sección. Anular una venta devuelve el stock. La jornada arranca a
   la hora de `dayStartsAtHour` en `src/data/store-info.ts`.
+- **Caja** (dentro de Ventas): lo que entró por cada medio de pago y el cierre
+  del efectivo: cambio inicial, lo que se sacó y lo contado. Un pedido de la
+  página entra a la caja el día en que se cobra.
+- **Reportes** (dentro de Ventas): por semana o mes, por local, comparado con el
+  período anterior; lo que más dejó y lo que no se vende hace 30 días.
 - **Bajas**: en Stock, "Baja" descuenta lo vencido, roto o perdido y guarda el
   motivo en el historial.
 - **Encargos**: pedidos a proveedores. Se suman al stock cuando se reciben.

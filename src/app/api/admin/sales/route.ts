@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isStoreId } from "@/data/stores";
+import { isSalePayment } from "@/lib/order-labels";
 import { parseQty } from "@/lib/quantity";
 import { createSale } from "@/lib/sales";
 import { ShortStockError, StockError } from "@/lib/stock";
@@ -12,6 +13,10 @@ export async function POST(req: NextRequest) {
   }
   if (!isStoreId(body.storeId)) {
     return NextResponse.json({ error: "Elegí el local." }, { status: 400 });
+  }
+  const paymentMethod = body.paymentMethod ?? null;
+  if (paymentMethod !== null && !isSalePayment(paymentMethod)) {
+    return NextResponse.json({ error: "Elegí cómo pagó." }, { status: 400 });
   }
   if (!Array.isArray(body.items) || body.items.length === 0) {
     return NextResponse.json(
@@ -42,7 +47,8 @@ export async function POST(req: NextRequest) {
       id,
       body.storeId,
       [...quantities].map(([productId, quantity]) => ({ productId, quantity })),
-      body.allowNegative === true
+      body.allowNegative === true,
+      paymentMethod
     );
     return NextResponse.json({ sale });
   } catch (err) {

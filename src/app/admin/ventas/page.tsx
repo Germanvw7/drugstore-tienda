@@ -1,6 +1,7 @@
 import Link from "next/link";
 import SaleRegister from "@/components/admin/SaleRegister";
 import StorePicker from "@/components/admin/StorePicker";
+import SalesTabs from "@/components/admin/SalesTabs";
 import SalesList from "@/components/admin/SalesList";
 import { storeInfo } from "@/data/store-info";
 import {
@@ -47,6 +48,7 @@ export default async function AdminVentasPage({
       <h1 className="font-display text-3xl font-extrabold text-brand-cream">
         Ventas
       </h1>
+      <SalesTabs />
 
       <StorePicker current={storeId} />
 

@@ -4,9 +4,10 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { formatDateTime } from "@/lib/business-day";
 import { formatCurrency, pricingNote } from "@/lib/price";
+import { salePayments } from "@/lib/order-labels";
 import { formatQty } from "@/lib/quantity";
 import { notifyStockChanged } from "@/lib/stock-events";
-import { Sale } from "@/types";
+import { Sale, SalePayment } from "@/types";
 
 export default function SalesList({ sales }: { sales: Sale[] }) {
   const router = useRouter();
@@ -29,6 +30,21 @@ export default function SalesList({ sales }: { sales: Sale[] }) {
     } finally {
       setVoidingId(null);
       setConfirmingId(null);
+    }
+  }
+
+  async function changePayment(id: string, paymentMethod: SalePayment) {
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/sales/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paymentMethod }),
+      });
+      if (!res.ok) throw new Error();
+      router.refresh();
+    } catch {
+      setError("No se pudo cambiar cómo se cobró.");
     }
   }
 
@@ -79,6 +95,27 @@ export default function SalesList({ sales }: { sales: Sale[] }) {
             >
               {formatCurrency(sale.total)}
             </span>
+            {!sale.voidedAt && (
+              <select
+                aria-label={`Cómo se cobró la venta de ${formatCurrency(sale.total)}`}
+                value={sale.paymentMethod ?? ""}
+                onChange={(e) =>
+                  changePayment(sale.id, e.target.value as SalePayment)
+                }
+                className="w-fit rounded-lg border border-brand-yellow/20 bg-brand-black px-2 py-1 text-sm text-brand-cream focus:border-brand-yellow focus:outline-none"
+              >
+                {!sale.paymentMethod && (
+                  <option value="" disabled>
+                    Sin anotar
+                  </option>
+                )}
+                {salePayments.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            )}
             <span className="sm:w-44 sm:text-right">
               {sale.voidedAt ? (
                 <span className="font-semibold text-brand-red">Anulada</span>

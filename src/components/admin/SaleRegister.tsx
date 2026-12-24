@@ -11,11 +11,12 @@ import {
   pricingNote,
   promoLabel,
 } from "@/lib/price";
+import { salePayments } from "@/lib/order-labels";
 import { formatQty, roundQty } from "@/lib/quantity";
 import { sectionLabel, sections } from "@/lib/sections";
 import { notifyStockChanged } from "@/lib/stock-events";
 import { matchesSearch } from "@/lib/search";
-import { StoreProduct, StockSection } from "@/types";
+import { SalePayment, StoreProduct, StockSection } from "@/types";
 
 // La cantidad es texto mientras se escribe, para poder borrar y tipear "0,5".
 type Line = { product: StoreProduct; quantity: string };
@@ -113,6 +114,7 @@ export default function SaleRegister({
   const [lines, setLines] = useState<Line[]>([]);
   // Identifica esta venta: si se reintenta por un corte, no se carga dos veces.
   const [saleId, setSaleId] = useState(() => nanoid(12));
+  const [payment, setPayment] = useState<SalePayment>("efectivo");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{
     kind: "ok" | "error" | "short";
@@ -158,6 +160,7 @@ export default function SaleRegister({
           id: saleId,
           storeId,
           allowNegative,
+          paymentMethod: payment,
           items: priced.map((l) => ({
             productId: l.product.id,
             quantity: l.quantity,
@@ -174,6 +177,7 @@ export default function SaleRegister({
       }
       setLines([]);
       setSaleId(nanoid(12));
+      setPayment("efectivo");
       setMessage({
         kind: "ok",
         text: `Venta registrada: ${formatCurrency(data.sale.total)}.`,
@@ -291,6 +295,35 @@ export default function SaleRegister({
           <span>Total</span>
           <span className="tabular-nums">{formatCurrency(total)}</span>
         </div>
+
+        {lines.length > 0 && (
+          <fieldset className="mt-4">
+            <legend className="text-sm font-semibold text-brand-cream/80">
+              ¿Cómo paga?
+            </legend>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {salePayments.map(({ id, label }) => (
+                <label
+                  key={id}
+                  className={`cursor-pointer rounded-xl border px-3 py-2 text-center text-sm font-semibold focus-within:ring-2 focus-within:ring-brand-yellow ${
+                    payment === id
+                      ? "border-brand-yellow bg-brand-yellow text-brand-ink"
+                      : "border-brand-yellow/20 text-brand-cream/80"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="payment"
+                    checked={payment === id}
+                    onChange={() => setPayment(id)}
+                    className="sr-only"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
 
         {message && (
           <p

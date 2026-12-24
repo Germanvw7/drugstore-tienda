@@ -1,4 +1,4 @@
-import { Order } from "@/types";
+import { Order, SalePayment } from "@/types";
 
 export const paymentStatusLabel: Record<string, string> = {
   paid: "Pagado",
@@ -17,6 +17,18 @@ export const paymentMethodLabel: Record<string, string> = {
   efectivo: "Efectivo al retirar/recibir",
   transferencia: "Transferencia bancaria",
 };
+
+/** Cómo se cobra en el mostrador, primero lo más usado. */
+export const salePayments: { id: SalePayment; label: string }[] = [
+  { id: "efectivo", label: "Efectivo" },
+  { id: "mercadopago", label: "Mercado Pago" },
+  { id: "transferencia", label: "Transferencia" },
+  { id: "tarjeta", label: "Tarjeta" },
+];
+
+export function isSalePayment(value: unknown): value is SalePayment {
+  return salePayments.some((p) => p.id === value);
+}
 
 export const orderStatusLabel: Record<string, string> = {
   nuevo: "Nuevo",

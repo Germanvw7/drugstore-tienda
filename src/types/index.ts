@@ -112,7 +112,32 @@ export type Sale = {
   createdAt: string;
   items: SaleItem[];
   total: number;
+  paymentMethod?: SalePayment; // las ventas viejas no lo tienen
   voidedAt?: string;
+};
+
+/** Cómo se cobró una venta de mostrador. */
+export type SalePayment = PaymentMethod | "tarjeta";
+
+/** Plata que entró en una jornada, por medio de pago. */
+export type CashDay = {
+  counter: Record<SalePayment | "sin_anotar", number>;
+  online: Record<PaymentMethod, number>;
+  /** Pedidos de ese día que todavía no se cobraron. */
+  pendingCount: number;
+  pendingTotal: number;
+};
+
+export type CashClosingInput = {
+  opening: number; // con cuánto empezó la caja
+  withdrawn: number; // lo que se sacó durante el día
+  counted: number;
+  note?: string;
+};
+
+export type CashClosing = CashClosingInput & {
+  expected: number; // lo que tenía que haber al momento de cerrar
+  closedAt: string;
 };
 
 /** Lo vendido en una jornada, por dónde y qué. */
@@ -217,6 +242,7 @@ export type Order = {
   preparation: Record<string, PreparationMark>; // por productId
   preparedBy?: string; // empleado que lo armó
   cashWith?: number; // en efectivo: con cuánto paga
+  collectedAt?: string; // cuándo entró la plata
 };
 
 export type PurchaseItem = {

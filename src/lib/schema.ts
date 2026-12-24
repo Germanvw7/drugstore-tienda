@@ -4,7 +4,7 @@ import type { Db } from "@/lib/db";
 
 // Hay que subirla con cada cambio de tablas o de catálogo: mientras coincida
 // con la guardada en la base, no se vuelve a revisar nada.
-const SCHEMA_VERSION = 10;
+const SCHEMA_VERSION = 11;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)`,
@@ -134,6 +134,17 @@ const TABLES = [
     close TEXT,
     PRIMARY KEY (storeId, day)
   )`,
+  `CREATE TABLE IF NOT EXISTS cash_closings (
+    storeId TEXT NOT NULL,
+    day TEXT NOT NULL,
+    opening REAL NOT NULL,
+    withdrawn REAL NOT NULL,
+    counted REAL NOT NULL,
+    expected REAL NOT NULL,
+    note TEXT,
+    closedAt TEXT NOT NULL,
+    PRIMARY KEY (storeId, day)
+  )`,
   `CREATE INDEX IF NOT EXISTS idx_sales_created ON sales (storeId, createdAt)`,
 ];
 
@@ -158,6 +169,8 @@ const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
   ["orders", "missingAmount", "REAL NOT NULL DEFAULT 0"],
   ["orders", "expiredAt", "TEXT"],
   ["products", "alcohol", "INTEGER NOT NULL DEFAULT 0"],
+  ["sales", "paymentMethod", "TEXT"],
+  ["orders", "collectedAt", "TEXT"],
 ];
 
 async function savedVersion(db: Db): Promise<number> {
@@ -187,6 +200,13 @@ async function addMissingColumns(db: Db) {
           p.slug,
         ]);
       }
+    }
+    if (column === "collectedAt") {
+      // De los pedidos viejos no se sabe cuándo se cobraron.
+      await db.run(
+        `UPDATE orders SET collectedAt = createdAt WHERE paymentStatus = 'paid'
+           OR (paymentMethod = 'efectivo' AND status = 'entregado')`
+      );
     }
     if (column === "alcohol") {
       for (const p of seedProducts.filter((p) => p.alcohol)) {
@@ -243,6 +263,7 @@ async function seedCatalog(db: Db, version: number) {
 // Sobre columnas agregadas: se crean después de sumarlas.
 const LATE_INDEXES = [
   `CREATE INDEX IF NOT EXISTS idx_orders_created ON orders (createdAt)`,
+  `CREATE INDEX IF NOT EXISTS idx_orders_collected ON orders (storeId, collectedAt)`,
   `CREATE INDEX IF NOT EXISTS idx_orders_status ON orders (status, createdAt)`,
 ];
 

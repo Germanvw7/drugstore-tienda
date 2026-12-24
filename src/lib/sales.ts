@@ -6,7 +6,7 @@ import { netTotal, pricedProduct, priceLine } from "@/lib/price";
 import { getAdminProduct } from "@/lib/products";
 import { deductStock, restoreStock, StockError } from "@/lib/stock";
 import { sectionOf } from "@/lib/sections";
-import { DayTotals, Order, Sale, SaleItem } from "@/types";
+import { DayTotals, Order, Sale, SaleItem, SalePayment } from "@/types";
 
 type SaleRow = {
   id: string;
@@ -15,6 +15,7 @@ type SaleRow = {
   itemsJson: string;
   total: number;
   voidedAt: string | null;
+  paymentMethod: SalePayment | null;
 };
 
 function rowToSale(row: SaleRow): Sale {
@@ -24,6 +25,7 @@ function rowToSale(row: SaleRow): Sale {
     createdAt: row.createdAt,
     items: JSON.parse(row.itemsJson),
     total: row.total,
+    paymentMethod: row.paymentMethod ?? undefined,
     voidedAt: row.voidedAt ?? undefined,
   };
 }
@@ -43,7 +45,8 @@ export async function createSale(
   id: string,
   storeId: StoreId,
   lines: { productId: string; quantity: number }[],
-  allowNegative: boolean
+  allowNegative: boolean,
+  paymentMethod: SalePayment | null
 ): Promise<Sale> {
   return transaction(async () => {
     const existing = await getSale(id);
@@ -75,17 +78,31 @@ export async function createSale(
 
     await deductStock("venta", id, storeId, lines, { allowNegative });
     await db.run(
-      `INSERT INTO sales (id, storeId, createdAt, itemsJson, total) VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO sales (id, storeId, createdAt, itemsJson, total, paymentMethod)
+         VALUES (?, ?, ?, ?, ?, ?)`,
       [
         id,
         storeId,
         new Date().toISOString(),
         JSON.stringify(items),
         items.reduce((sum, i) => sum + i.lineTotal, 0),
+        paymentMethod,
       ]
     );
     return (await getSale(id)) as Sale;
   });
+}
+
+/** Corrige cómo se cobró. Devuelve si la venta existe. */
+export async function setSalePayment(
+  id: string,
+  paymentMethod: SalePayment
+): Promise<boolean> {
+  const changes = await db.run(
+    `UPDATE sales SET paymentMethod = ? WHERE id = ?`,
+    [paymentMethod, id]
+  );
+  return changes > 0;
 }
 
 /** Anula la venta y devuelve su stock. Anular dos veces no hace nada más. */
@@ -100,24 +117,40 @@ export async function voidSale(id: string): Promise<Sale | undefined> {
   });
 }
 
-export async function listSalesOfDay(
+/** Ventas de mostrador entre dos momentos, también las anuladas. */
+export async function listSalesBetween(
   storeId: StoreId,
-  day: string
+  range: [from: string, to: string]
 ): Promise<Sale[]> {
   const rows = (await db.all(
     `SELECT * FROM sales WHERE storeId = ? AND createdAt >= ? AND createdAt < ?
        ORDER BY createdAt DESC`,
-    [storeId, ...businessDayRange(day)]
+    [storeId, ...range]
   )) as SaleRow[];
   return rows.map(rowToSale);
 }
 
+export function listSalesOfDay(storeId: StoreId, day: string): Promise<Sale[]> {
+  return listSalesBetween(storeId, businessDayRange(day));
+}
+
 /** Un pedido es una venta si no se canceló ni se espera su pago online. */
-function isOnlineSale(order: Order): boolean {
+export function isOnlineSale(order: Order): boolean {
   return (
     order.status !== "cancelado" &&
     order.paymentStatus !== "refunded" &&
     (order.paymentMethod !== "mercadopago" || order.paymentStatus === "paid")
+  );
+}
+
+/** Lo que se le cobró de un pedido, sin lo que faltó ni lo reintegrado. */
+export function chargedItems(order: Order): Order["items"] {
+  return order.items.filter(
+    (item) =>
+      !item.refunded &&
+      !(
+        order.missingAmount > 0 && order.preparation[item.productId] === "falta"
+      )
   );
 }
 
@@ -162,12 +195,7 @@ export async function dayTotals(
     totals.onlineCount += 1;
     totals.online += amount;
     totals.delivery += order.deliveryFee;
-    for (const item of order.items) {
-      const notCharged =
-        item.refunded ||
-        (order.missingAmount > 0 &&
-          order.preparation[item.productId] === "falta");
-      if (notCharged) continue;
+    for (const item of chargedItems(order)) {
       totals[sectionOf(categories.get(item.productId) ?? "")] += item.lineTotal;
     }
   }
