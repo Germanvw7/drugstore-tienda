@@ -8,14 +8,24 @@ export function formatCurrency(amount: number): string {
   }).format(amount);
 }
 
-/** Con cuánto paga en efectivo y el vuelto, descontando lo reintegrado. */
+/** Lo que se cobra: el total sin lo que faltó ni lo reintegrado. */
+export function netTotal(order: {
+  total: number;
+  refundedAmount?: number;
+  missingAmount?: number;
+}): number {
+  return order.total - (order.missingAmount ?? 0) - (order.refundedAmount ?? 0);
+}
+
+/** Con cuánto paga en efectivo y el vuelto, sobre lo que se cobra. */
 export function cashSummary(order: {
   total: number;
   refundedAmount?: number;
+  missingAmount?: number;
   cashWith?: number;
 }): string {
   if (order.cashWith === undefined) return "No dijo con cuánto paga";
-  const change = order.cashWith - (order.total - (order.refundedAmount ?? 0));
+  const change = order.cashWith - netTotal(order);
   return change < 1
     ? "Paga justo"
     : `Paga con ${formatCurrency(order.cashWith)} · Vuelto: ${formatCurrency(change)}`;

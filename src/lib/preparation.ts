@@ -1,5 +1,6 @@
 import { StoreId } from "@/data/stores";
 import { db, transaction } from "@/lib/db";
+import { netTotal } from "@/lib/price";
 import { getOrder, listOrders, setOrderStatus } from "@/lib/orders";
 import { Order, PreparationMark, Staff, StaffOrder } from "@/types";
 
@@ -22,9 +23,15 @@ function toStaffOrder(order: Order): StaffOrder {
     substitutionPolicy: order.substitutionPolicy,
     paymentMethod: order.paymentMethod,
     paymentStatus: order.paymentStatus,
-    total: order.total - order.refundedAmount,
+    total: netTotal(order),
     preparedBy: order.preparedBy,
     cashWith: order.cashWith,
+    toRefund:
+      order.paymentStatus === "paid" &&
+      order.items.some(
+        (i) => order.preparation[i.productId] === "falta" && !i.refunded
+      ) &&
+      order.missingAmount === 0,
     hasAlcohol: order.items.some((i) => i.alcohol),
     items: order.items.map((i) => ({
       productId: i.productId,
@@ -65,6 +72,26 @@ async function openOrder(id: string, staff: Staff): Promise<Order> {
   return order;
 }
 
+/**
+ * Lo que no hay no se cobra. Si el pedido ya estaba pago, no se descuenta: esa
+ * plata la devuelve el dueño.
+ */
+function missingAmount(
+  order: Order,
+  preparation: Order["preparation"]
+): number {
+  if (order.paymentStatus === "paid" || order.paymentStatus === "refunded") {
+    return order.missingAmount;
+  }
+  const missing = order.items.filter(
+    (i) => preparation[i.productId] === "falta"
+  );
+  // Si no hay nada de lo que pidió, tampoco se cobra el envío.
+  return missing.length === order.items.length
+    ? order.total
+    : missing.reduce((sum, i) => sum + i.lineTotal, 0);
+}
+
 /** Marca un producto como puesto o faltante; null borra la marca. */
 export async function markItem(
   id: string,
@@ -84,8 +111,13 @@ export async function markItem(
     if (mark) preparation[productId] = mark;
     else delete preparation[productId];
     await db.run(
-      `UPDATE orders SET preparationJson = ?, preparedBy = ? WHERE id = ?`,
-      [JSON.stringify(preparation), staff.name, id]
+      `UPDATE orders SET preparationJson = ?, preparedBy = ?, missingAmount = ? WHERE id = ?`,
+      [
+        JSON.stringify(preparation),
+        staff.name,
+        missingAmount(order, preparation),
+        id,
+      ]
     );
     await setOrderStatus(id, "en_preparacion");
   });

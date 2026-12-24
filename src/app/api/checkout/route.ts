@@ -1,5 +1,11 @@
 import { after, NextRequest, NextResponse } from "next/server";
-import { createOrder, setOrderPreference, setOrderStatus } from "@/lib/orders";
+import {
+  countWaitingOrders,
+  createOrder,
+  setOrderPreference,
+  setOrderStatus,
+} from "@/lib/orders";
+import { clientIp, hit } from "@/lib/rate-limit";
 import { isStoreId, StoreId } from "@/data/stores";
 import { storeInfo } from "@/data/store-info";
 import { isWholesale, unitPriceFor } from "@/lib/price";
@@ -20,6 +26,12 @@ const VALID_SUBSTITUTION_POLICIES: SubstitutionPolicy[] = [
   "no_reemplazar",
   "consultar",
 ];
+
+// Freno a pedidos falsos, que dejan la mercadería apartada. El de conexión es
+// más alto porque muchos celulares comparten la misma.
+const MAX_WAITING = 4;
+const MAX_PER_HOUR = 20;
+const HOUR_MS = 60 * 60 * 1000;
 
 type CheckoutBody = {
   storeId: StoreId;
@@ -82,7 +94,8 @@ export async function POST(req: NextRequest) {
       {
         error: `Ya no está disponible: ${unavailable
           .map((i) => i.name)
-          .join(", ")}. Quitalo del carrito para seguir.`,
+          .join(", ")}. Lo sacamos del carrito.`,
+        refresh: true,
       },
       { status: 409 }
     );
@@ -154,7 +167,8 @@ export async function POST(req: NextRequest) {
       {
         error: `Cambiaron los precios desde que armaste el carrito${
           changed.length > 0 ? `: ${changed.map((i) => i.name).join(", ")}` : ""
-        }. Quitá esos productos y volvé a agregarlos.`,
+        }. Ya los actualizamos: revisá el total y confirmá de nuevo.`,
+        refresh: true,
       },
       { status: 409 }
     );
@@ -175,6 +189,25 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: "Revisá con cuánto vas a pagar: tiene que cubrir el total." },
       { status: 400 }
+    );
+  }
+
+  if ((await countWaitingOrders(body.customerPhone)) >= MAX_WAITING) {
+    return NextResponse.json(
+      {
+        error:
+          "Ya tenés varios pedidos esperando. Escribinos por WhatsApp y te ayudamos.",
+      },
+      { status: 429 }
+    );
+  }
+  if ((await hit(`pedido:${clientIp(req)}`, HOUR_MS)) > MAX_PER_HOUR) {
+    return NextResponse.json(
+      {
+        error:
+          "Entraron muchos pedidos desde esta conexión. Probá más tarde o escribinos por WhatsApp.",
+      },
+      { status: 429 }
     );
   }
 

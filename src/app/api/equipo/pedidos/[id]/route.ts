@@ -17,7 +17,10 @@ export async function PATCH(
   try {
     if (
       typeof body?.productId === "string" &&
-      (body.mark === "listo" || body.mark === "falta" || body.mark === null)
+      (body.mark === "listo" ||
+        body.mark === "falta" ||
+        body.mark === "reemplazado" ||
+        body.mark === null)
     ) {
       await markItem(id, body.productId, body.mark, staff);
     } else if (

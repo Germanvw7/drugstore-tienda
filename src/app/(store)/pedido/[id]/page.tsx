@@ -4,7 +4,7 @@ import OrderTracking from "@/components/OrderTracking";
 import { notFound } from "next/navigation";
 import { getOrder } from "@/lib/orders";
 import { syncPayment } from "@/lib/payments";
-import { cashSummary, formatCurrency } from "@/lib/price";
+import { cashSummary, formatCurrency, netTotal } from "@/lib/price";
 import { storeAddress } from "@/data/stores";
 import { storeInfo } from "@/data/store-info";
 import { substitutionPolicyLabel } from "@/lib/order-labels";
@@ -25,6 +25,11 @@ const paymentMethodLabel: Record<string, string> = {
   mercadopago: "Mercado Pago",
   efectivo: "Efectivo al retirar/recibir",
   transferencia: "Transferencia bancaria",
+};
+
+const preparationNote: Record<string, string> = {
+  falta: "no había",
+  reemplazado: "va uno similar",
 };
 
 export default async function OrderPage({
@@ -60,6 +65,13 @@ export default async function OrderPage({
       if (!order) notFound();
     }
   }
+
+  // Mientras se arma, lo que falta todavía puede cambiar.
+  const prepared = order.status === "listo" || order.status === "entregado";
+  const missing = prepared ? order.missingAmount : 0;
+
+  const { preparation } = order;
+  const mark = (productId: string) => preparation[productId] ?? "";
 
   const whatsappMessage = encodeURIComponent(
     `Hola! Quería confirmar mi pedido #${order.id}.`
@@ -115,6 +127,11 @@ export default async function OrderPage({
                       (mayorista)
                     </span>
                   )}
+                  {prepared && preparationNote[mark(item.productId)] && (
+                    <span className="ml-1 text-xs text-brand-yellow">
+                      ({preparationNote[mark(item.productId)]})
+                    </span>
+                  )}
                   {item.refunded && (
                     <span className="ml-1 text-xs text-green-400 light:text-green-700">
                       (reintegrado)
@@ -144,8 +161,22 @@ export default async function OrderPage({
               <span>Total</span>
               <span>{formatCurrency(order.total)}</span>
             </div>
+            {missing > 0 && (
+              <>
+                <div className="flex justify-between text-brand-cream/80">
+                  <span>No había</span>
+                  <span>−{formatCurrency(missing)}</span>
+                </div>
+                <div className="flex justify-between font-semibold text-brand-cream">
+                  <span>Vas a pagar</span>
+                  <span>{formatCurrency(netTotal(order))}</span>
+                </div>
+              </>
+            )}
             {order.cashWith !== undefined && (
-              <p className="text-brand-cream/80">{cashSummary(order)}</p>
+              <p className="text-brand-cream/80">
+                {cashSummary({ ...order, missingAmount: missing })}
+              </p>
             )}
             {order.refundedAmount > 0 && (
               <>
@@ -155,9 +186,7 @@ export default async function OrderPage({
                 </div>
                 <div className="flex justify-between font-semibold text-brand-cream">
                   <span>Total pagado</span>
-                  <span>
-                    {formatCurrency(order.total - order.refundedAmount)}
-                  </span>
+                  <span>{formatCurrency(netTotal(order))}</span>
                 </div>
               </>
             )}

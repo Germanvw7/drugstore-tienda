@@ -159,7 +159,7 @@ export type OrderRefund = {
 export type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
 
 /** Marca de quien arma el pedido sobre cada producto. */
-export type PreparationMark = "listo" | "falta";
+export type PreparationMark = "listo" | "falta" | "reemplazado";
 
 export type Order = {
   id: string;
@@ -183,6 +183,8 @@ export type Order = {
   mpPaymentId?: string;
   refunds: OrderRefund[];
   refundedAmount: number;
+  missingAmount: number; // lo que faltó antes de cobrar: no se cobra
+  expiredAt?: string; // se canceló solo porque nadie lo pagó
   preparation: Record<string, PreparationMark>; // por productId
   preparedBy?: string; // empleado que lo armó
   cashWith?: number; // en efectivo: con cuánto paga
@@ -228,6 +230,7 @@ export type StaffOrder = Pick<
 > & {
   total: number; // lo que hay que cobrar si no está pago
   hasAlcohol: boolean;
+  toRefund: boolean; // ya estaba pago y faltó algo
   items: {
     productId: string;
     name: string;

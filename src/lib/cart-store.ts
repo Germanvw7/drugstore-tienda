@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { CartItem, Product } from "@/types";
-import { lineTotalFor } from "@/lib/price";
+import { lineTotalFor, unitPriceFor } from "@/lib/price";
 
 type CartState = {
   items: CartItem[];
@@ -16,6 +16,7 @@ type CartState = {
     lines: { product: Product; quantity: number }[],
     notice: string | null
   ) => void;
+  sync: (products: Product[]) => void;
   removeItem: (productId: string) => void;
   setQuantity: (productId: string, quantity: number) => void;
   clear: () => void;
@@ -81,6 +82,31 @@ export const useCartStore = create<CartState>()(
             ],
           };
         });
+      },
+      // Precios de hoy, y afuera lo que ya no se vende.
+      sync: (products) => {
+        const { items } = get();
+        const byId = new Map(products.map((p) => [p.id, p]));
+        const next = items.flatMap((i) => {
+          const product = byId.get(i.productId);
+          return product ? [toCartItem(product, i.quantity)] : [];
+        });
+        const gone = items.filter((i) => !byId.has(i.productId));
+        const repriced = next.filter((n) => {
+          const before = items.find((i) => i.productId === n.productId)!;
+          return unitPriceFor(before) !== unitPriceFor(n);
+        });
+        const notes = [
+          repriced.length > 0 &&
+            `Cambió el precio de: ${repriced.map((i) => i.name).join(", ")}.`,
+          gone.length > 0 &&
+            `Ya no está disponible: ${gone.map((i) => i.name).join(", ")}.`,
+        ].filter(Boolean);
+        set(
+          notes.length > 0
+            ? { items: next, notice: notes.join(" ") }
+            : { items: next }
+        );
       },
       removeItem: (productId) => {
         set((state) => ({

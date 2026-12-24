@@ -16,6 +16,14 @@ function getClient() {
   return new MercadoPagoConfig({ accessToken });
 }
 
+/** Tiempo para pagar: mientras tanto, la mercadería queda apartada. */
+export const PAY_WITHIN_MS = 30 * 60 * 1000;
+
+/** Con el desfase horario escrito, como lo pide Mercado Pago. */
+function mpDate(ms: number): string {
+  return new Date(ms).toISOString().replace("Z", "+00:00");
+}
+
 export async function createPreference(order: Order, baseUrl: string) {
   const client = getClient();
   const preference = new Preference(client);
@@ -46,6 +54,11 @@ export async function createPreference(order: Order, baseUrl: string) {
         phone: { number: order.customerPhone },
       },
       external_reference: order.id,
+      expires: true,
+      expiration_date_from: mpDate(Date.parse(order.createdAt)),
+      expiration_date_to: mpDate(Date.parse(order.createdAt) + PAY_WITHIN_MS),
+      // Rapipago y Pago Fácil tardan más en acreditarse que ese plazo.
+      payment_methods: { excluded_payment_types: [{ id: "ticket" }] },
       back_urls: {
         success: `${baseUrl}/pedido/${order.id}`,
         pending: `${baseUrl}/pedido/${order.id}`,
@@ -62,6 +75,14 @@ export async function createPreference(order: Order, baseUrl: string) {
 export async function getPayment(paymentId: string) {
   const client = getClient();
   return new Payment(client).get({ id: paymentId });
+}
+
+/** Todos los intentos de pago de un pedido. */
+export async function listPayments(orderId: string) {
+  const { results } = await new Payment(getClient()).search({
+    options: { external_reference: orderId },
+  });
+  return results ?? [];
 }
 
 /** Reintegro parcial (o total, si se omite `amount`) sobre un pago ya acreditado. */

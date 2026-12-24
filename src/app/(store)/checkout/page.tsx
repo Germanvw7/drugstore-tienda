@@ -119,6 +119,8 @@ export default function CheckoutPage() {
 
       if (!res.ok) {
         const data = await res.json().catch(() => null);
+        // Trae el catálogo de ahora y CartSync corrige el carrito.
+        if (data?.refresh) router.refresh();
         if (data?.needsAdult) setAdultAsked(true);
         throw new Error(data?.error ?? "No se pudo crear el pedido.");
       }

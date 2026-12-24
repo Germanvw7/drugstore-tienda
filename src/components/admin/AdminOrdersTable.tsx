@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Order } from "@/types";
 import { storeAddress } from "@/data/stores";
 import { formatDateTime } from "@/lib/business-day";
-import { formatCurrency } from "@/lib/price";
+import { formatCurrency, netTotal } from "@/lib/price";
 import {
   orderStatusLabel,
   paymentMethodLabel,
@@ -89,7 +89,7 @@ export default function AdminOrdersTable({ orders }: { orders: Order[] }) {
                 </span>
               </td>
               <td className="px-4 py-3 max-md:py-1 font-semibold text-brand-yellow">
-                {formatCurrency(order.total)}
+                {formatCurrency(netTotal(order))}
               </td>
               <td className="px-4 py-3 max-md:py-1 text-brand-cream/70">
                 {substitutionIcon[order.substitutionPolicy]}{" "}

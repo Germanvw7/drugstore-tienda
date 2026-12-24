@@ -8,7 +8,9 @@ export default function OrderTracking({ order }: { order: Order }) {
   if (order.status === "cancelado") {
     return (
       <p className="mt-6 rounded-xl border border-brand-red/40 bg-brand-red/10 p-4 font-semibold text-brand-cream">
-        Este pedido se canceló. Si tenés dudas, escribinos por WhatsApp.
+        {order.expiredAt
+          ? "Este pedido se canceló porque no recibimos el pago a tiempo. Podés volver a pedirlo desde Mis pedidos."
+          : "Este pedido se canceló. Si tenés dudas, escribinos por WhatsApp."}
       </p>
     );
   }

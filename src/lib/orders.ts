@@ -39,6 +39,7 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
     refunds: [],
     preparation: {},
     refundedAmount: 0,
+    missingAmount: 0,
     ...input,
   };
 
@@ -97,11 +98,44 @@ export async function setOrderPreference(
   ]);
 }
 
-export async function setOrderPaymentId(orderId: string, paymentId: string) {
+/** Se cobró el pedido entero por Mercado Pago con ese pago. */
+export async function setOrderPaid(orderId: string, paymentId: string) {
   await db.run(
-    `UPDATE orders SET mpPaymentId = ? WHERE id = ? AND mpPaymentId IS NULL`,
+    `UPDATE orders SET paymentStatus = 'paid', mpPaymentId = ?, missingAmount = 0 WHERE id = ?`,
     [paymentId, orderId]
   );
+}
+
+/** Pedidos de Mercado Pago sin pagar, creados antes de esa fecha. */
+export async function listUnpaidOrders(before: string): Promise<Order[]> {
+  const rows = (await db.all(
+    `SELECT * FROM orders WHERE status = 'nuevo' AND paymentMethod = 'mercadopago'
+       AND paymentStatus IN ('pending', 'failed') AND createdAt < ?
+       ORDER BY createdAt LIMIT 20`,
+    [before]
+  )) as RawOrderRow[];
+  return rows.map(rowToOrder);
+}
+
+/** Cancela un pedido que nadie pagó, si sigue sin pagar. */
+export async function expireOrder(orderId: string) {
+  await transaction(async () => {
+    const changed = await db.run(
+      `UPDATE orders SET expiredAt = ? WHERE id = ? AND status = 'nuevo'
+         AND paymentStatus IN ('pending', 'failed')`,
+      [new Date().toISOString(), orderId]
+    );
+    if (changed > 0) await setOrderStatus(orderId, "cancelado");
+  });
+}
+
+/** Pedidos sin empezar a armar que ya tiene ese teléfono. */
+export async function countWaitingOrders(phone: string): Promise<number> {
+  const digits = (text: string) => text.replace(/\D/g, "");
+  const rows = await db.all<{ customerPhone: string }>(
+    `SELECT customerPhone FROM orders WHERE status = 'nuevo'`
+  );
+  return rows.filter((r) => digits(r.customerPhone) === digits(phone)).length;
 }
 
 export async function setOrderPaymentStatus(
@@ -236,6 +270,8 @@ type RawOrderRow = {
   mpPaymentId: string | null;
   refundsJson: string;
   refundedAmount: number;
+  missingAmount: number;
+  expiredAt: string | null;
   preparationJson: string;
   preparedBy: string | null;
   cashWith: number | null;
@@ -264,6 +300,8 @@ function rowToOrder(row: RawOrderRow): Order {
     mpPaymentId: row.mpPaymentId ?? undefined,
     refunds: JSON.parse(row.refundsJson),
     refundedAmount: row.refundedAmount,
+    missingAmount: row.missingAmount,
+    expiredAt: row.expiredAt ?? undefined,
     preparation: JSON.parse(row.preparationJson),
     preparedBy: row.preparedBy ?? undefined,
     cashWith: row.cashWith ?? undefined,

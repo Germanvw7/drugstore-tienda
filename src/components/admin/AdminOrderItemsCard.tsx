@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Order } from "@/types";
-import { cashSummary, formatCurrency } from "@/lib/price";
+import { cashSummary, formatCurrency, netTotal } from "@/lib/price";
 import { paymentMethodLabel } from "@/lib/order-labels";
 
 export default function AdminOrderItemsCard({ order }: { order: Order }) {
@@ -13,6 +13,16 @@ export default function AdminOrderItemsCard({ order }: { order: Order }) {
 
   const canRefund =
     order.paymentMethod === "mercadopago" && order.paymentStatus === "paid";
+
+  // Lo que faltó antes de cobrar ya se descontó: missingAmount.
+  const toRefund =
+    order.paymentStatus === "paid" && order.missingAmount === 0
+      ? order.items
+          .filter(
+            (i) => order.preparation[i.productId] === "falta" && !i.refunded
+          )
+          .reduce((sum, i) => sum + i.lineTotal, 0)
+      : 0;
 
   async function handleRefund(productId: string, name: string, amount: number) {
     if (
@@ -51,6 +61,13 @@ export default function AdminOrderItemsCard({ order }: { order: Order }) {
         </p>
       )}
 
+      {toRefund > 0 && (
+        <p className="mt-2 rounded-lg border border-brand-red/40 bg-brand-red/10 px-3 py-2 text-sm font-semibold text-brand-cream">
+          Ya estaba pago y faltó mercadería: hay que devolver{" "}
+          {formatCurrency(toRefund)}.
+        </p>
+      )}
+
       {canRefund && !order.mpPaymentId && (
         <p className="mt-2 rounded-lg bg-yellow-500/10 px-3 py-2 text-xs text-yellow-300 light:text-yellow-700">
           Todavía no tenemos el ID de pago de Mercado Pago de este pedido, así
@@ -81,6 +98,11 @@ export default function AdminOrderItemsCard({ order }: { order: Order }) {
               {order.preparation[item.productId] === "listo" && (
                 <span className="ml-1 text-xs text-green-400 light:text-green-700">
                   ✓ Puesto
+                </span>
+              )}
+              {order.preparation[item.productId] === "reemplazado" && (
+                <span className="ml-1 text-xs text-brand-yellow">
+                  ✓ Reemplazado
                 </span>
               )}
               {order.preparation[item.productId] === "falta" && (
@@ -138,6 +160,18 @@ export default function AdminOrderItemsCard({ order }: { order: Order }) {
           <span>Total</span>
           <span>{formatCurrency(order.total)}</span>
         </div>
+        {order.missingAmount > 0 && (
+          <div className="flex justify-between text-brand-cream/80">
+            <span>Faltó, no se cobra</span>
+            <span>−{formatCurrency(order.missingAmount)}</span>
+          </div>
+        )}
+        {order.missingAmount > 0 && order.refundedAmount === 0 && (
+          <div className="flex justify-between font-semibold text-brand-cream">
+            <span>A cobrar</span>
+            <span>{formatCurrency(netTotal(order))}</span>
+          </div>
+        )}
         {order.refundedAmount > 0 && (
           <>
             <div className="flex justify-between text-green-400 light:text-green-700">
@@ -146,7 +180,7 @@ export default function AdminOrderItemsCard({ order }: { order: Order }) {
             </div>
             <div className="flex justify-between font-semibold text-brand-cream">
               <span>Neto cobrado</span>
-              <span>{formatCurrency(order.total - order.refundedAmount)}</span>
+              <span>{formatCurrency(netTotal(order))}</span>
             </div>
           </>
         )}

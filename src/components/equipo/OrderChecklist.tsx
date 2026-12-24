@@ -51,24 +51,29 @@ export default function OrderChecklist({ order }: { order: StaffOrder }) {
               productId: item.productId,
               mark: item.mark === value ? null : value,
             });
+          const done = item.mark === "listo" || item.mark === "reemplazado";
           return (
             <li key={item.productId} className="flex items-center gap-2 p-2">
               <button
                 type="button"
-                aria-pressed={item.mark === "listo"}
+                aria-pressed={done}
                 disabled={!editable || saving}
-                onClick={() => mark("listo")}
+                onClick={() =>
+                  done
+                    ? save({ productId: item.productId, mark: null })
+                    : mark("listo")
+                }
                 className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-2 text-left"
               >
                 <span
                   aria-hidden="true"
                   className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 text-lg font-bold ${
-                    item.mark === "listo"
+                    done
                       ? "border-green-600 bg-green-600 text-white"
                       : "border-brand-cream/30"
                   }`}
                 >
-                  {item.mark === "listo" && "✓"}
+                  {done && "✓"}
                 </span>
                 <span
                   className={
@@ -81,6 +86,11 @@ export default function OrderChecklist({ order }: { order: StaffOrder }) {
                     {formatQty(item.quantity)} ×
                   </strong>{" "}
                   {item.name}
+                  {item.mark === "reemplazado" && (
+                    <span className="block text-sm text-brand-yellow">
+                      Va uno similar, al mismo precio
+                    </span>
+                  )}
                 </span>
               </button>
               <button
@@ -108,9 +118,31 @@ export default function OrderChecklist({ order }: { order: StaffOrder }) {
             Para lo que falta, el cliente pidió:{" "}
             <strong>{substitutionPolicyLabel[order.substitutionPolicy]}</strong>
           </p>
-          <p className="mt-1">
-            Avisale al dueño antes de cobrar o entregar: el total no se
-            descuenta solo.
+          {editable && order.substitutionPolicy !== "no_reemplazar" && (
+            <ul className="mt-3 flex flex-col gap-2">
+              {missing.map((item) => (
+                <li key={item.productId}>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() =>
+                      save({ productId: item.productId, mark: "reemplazado" })
+                    }
+                    className="w-full rounded-lg border border-brand-yellow/40 px-3 py-2 text-left font-semibold text-brand-yellow"
+                  >
+                    {order.substitutionPolicy === "consultar"
+                      ? "El cliente aceptó un reemplazo de"
+                      : "Puse uno similar a"}{" "}
+                    {item.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-3">
+            {order.toRefund
+              ? "El pedido ya está pago: avisale al dueño para que devuelva lo que falta."
+              : "Lo que falta ya se descontó del total."}
           </p>
         </div>
       )}

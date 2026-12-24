@@ -55,7 +55,7 @@ En `/admin/empleados` se crea cada empleado con su nombre, su local y una
 clave. Entra por `/equipo` y solo puede:
 
 - **Armar los pedidos de su local**: tilda lo que va poniendo, marca lo que
-  falta, y pasa el pedido a listo y a entregado. No puede cancelar ni
+  falta (se descuenta solo del total, salvo que ya esté pago) o reemplaza, y pasa el pedido a listo y a entregado. No puede cancelar ni
   reintegrar.
 - **Cargar la mercadería que llega**, por unidad o por caja. El historial de
   stock guarda quién hizo cada carga.
@@ -114,6 +114,10 @@ elegir pagar en efectivo o por transferencia al confirmar el pedido, y vos
 lo marcás como pagado desde `/admin` cuando cobres.
 
 ## Faltantes de stock y reintegros con Mercado Pago
+
+Un pedido de Mercado Pago tiene 30 minutos para pagarse. Si nadie lo paga, se
+cancela solo y la mercadería vuelve al stock. La revisión corre cuando alguien
+usa la tienda o el panel.
 
 Con Mercado Pago, el cliente paga el pedido completo al confirmarlo, antes
 de que lo prepares. Si al armarlo falta un producto:
