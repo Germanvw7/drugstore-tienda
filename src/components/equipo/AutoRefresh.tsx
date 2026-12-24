@@ -14,9 +14,12 @@ export default function AutoRefresh() {
     };
     const timer = setInterval(refresh, EVERY_MS);
     document.addEventListener("visibilitychange", refresh);
+    // Llegó un aviso de pedido nuevo.
+    navigator.serviceWorker?.addEventListener("message", refresh);
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
+      navigator.serviceWorker?.removeEventListener("message", refresh);
     };
   }, [router]);
   return null;

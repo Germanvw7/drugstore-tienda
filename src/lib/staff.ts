@@ -162,6 +162,12 @@ export async function logoutStaff(): Promise<void> {
   ]);
 }
 
+/** Identifica la sesión abierta, si sigue siendo válida. */
+export async function currentSessionHash(): Promise<string | undefined> {
+  if (!(await currentStaff())) return undefined;
+  return fingerprint((await cookies()).get(STAFF_COOKIE)!.value);
+}
+
 /** Quién tiene la sesión abierta. Toda ruta de /api/equipo empieza por acá. */
 export async function currentStaff(): Promise<Staff | undefined> {
   const token = (await cookies()).get(STAFF_COOKIE)?.value;

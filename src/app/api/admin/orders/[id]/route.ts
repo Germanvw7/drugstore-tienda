@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { getOrder, setOrderPaymentStatus, setOrderStatus } from "@/lib/orders";
+import { notifyOrder } from "@/lib/push";
 import { OrderStatus, PaymentStatus } from "@/types";
 
 const VALID_STATUSES: OrderStatus[] = [
@@ -63,6 +64,8 @@ export async function PATCH(
       );
     }
     await setOrderPaymentStatus(id, paymentStatus as PaymentStatus);
+    // Un pago de Mercado Pago confirmado a mano también habilita el pedido.
+    if (paymentStatus === "paid") after(() => notifyOrder(id));
   }
 
   return NextResponse.json({ order: await getOrder(id) });

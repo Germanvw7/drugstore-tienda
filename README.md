@@ -57,6 +57,9 @@ clave. Entra por `/equipo` y solo puede:
   reintegrar.
 - **Cargar la mercadería que llega**, por unidad o por caja. El historial de
   stock guarda quién hizo cada carga.
+- **Recibir un aviso en el celular** cuando entra un pedido de su local. Se
+  activa con un botón en Pedidos y necesita que la tienda esté publicada con
+  HTTPS. Los pedidos de Mercado Pago avisan al confirmarse el pago.
 
 No ve cantidades de stock, ventas, encargos ni precios de cada producto.
 Quitarle el acceso o cambiarle la clave cierra sus sesiones abiertas.

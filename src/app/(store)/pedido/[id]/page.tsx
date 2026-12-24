@@ -1,10 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-  getOrder,
-  setOrderPaymentId,
-  setOrderPaymentStatus,
-} from "@/lib/orders";
+import { getOrder } from "@/lib/orders";
+import { syncPayment } from "@/lib/payments";
 import { formatCurrency } from "@/lib/price";
 import { storeAddress } from "@/data/stores";
 import { storeInfo } from "@/data/store-info";
@@ -36,8 +33,6 @@ export default async function OrderPage({
   searchParams: Promise<{
     payment_id?: string;
     collection_id?: string;
-    status?: string;
-    collection_status?: string;
   }>;
 }) {
   const { id } = await params;
@@ -49,19 +44,16 @@ export default async function OrderPage({
 
   // Respaldo para cuando el webhook de Mercado Pago no llega (por ejemplo,
   // en desarrollo local, donde MP no puede alcanzar localhost): al volver
-  // de pagar, la propia URL de redirección trae el payment_id y el estado.
+  // de pagar, la propia URL de redirección trae el payment_id.
   if (order.paymentMethod === "mercadopago" && !order.mpPaymentId) {
     const sp = await searchParams;
     const paymentId = sp.payment_id ?? sp.collection_id;
-    const mpStatus = sp.status ?? sp.collection_status;
     if (paymentId) {
-      await setOrderPaymentId(order.id, paymentId);
-      if (order.paymentStatus === "pending" && mpStatus) {
-        if (mpStatus === "approved")
-          await setOrderPaymentStatus(order.id, "paid");
-        else if (mpStatus === "rejected")
-          await setOrderPaymentStatus(order.id, "failed");
-      }
+      // La dirección la puede escribir cualquiera: el estado se le pregunta a
+      // Mercado Pago, nunca se toma de ahí.
+      await syncPayment(paymentId, order.id).catch((err) =>
+        console.error("No se pudo consultar el pago", err)
+      );
       order = await getOrder(id);
       if (!order) notFound();
     }
