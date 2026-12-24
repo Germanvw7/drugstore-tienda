@@ -10,7 +10,10 @@ import {
   netTotal,
   refundDue,
 } from "@/lib/price";
-import { paymentMethodLabel } from "@/lib/order-labels";
+import {
+  paymentMethodLabel,
+  substitutionPolicyShortLabel,
+} from "@/lib/order-labels";
 
 export default function AdminOrderItemsCard({ order }: { order: Order }) {
   const router = useRouter();
@@ -101,6 +104,11 @@ export default function AdminOrderItemsCard({ order }: { order: Order }) {
               {pricingNote(item) && (
                 <span className="ml-1 text-xs text-brand-yellow">
                   ({pricingNote(item)})
+                </span>
+              )}
+              {item.ifMissing && (
+                <span className="block text-xs text-brand-cream/60">
+                  Si falta: {substitutionPolicyShortLabel[item.ifMissing]}
                 </span>
               )}
               {order.preparation[item.productId] === "listo" && (

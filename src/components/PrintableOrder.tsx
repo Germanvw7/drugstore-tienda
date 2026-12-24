@@ -7,6 +7,7 @@ import {
   deliveryLabel,
   paymentMethodLabel,
   substitutionPolicyLabel,
+  substitutionPolicyShortLabel,
 } from "@/lib/order-labels";
 import { cashSummary, formatCurrency } from "@/lib/price";
 import { formatQty } from "@/lib/quantity";
@@ -60,6 +61,11 @@ export default function PrintableOrder({
               />
               <span>
                 <strong>{formatQty(item.quantity)} ×</strong> {item.name}
+                {item.ifMissing !== order.substitutionPolicy && (
+                  <span className="block text-xs">
+                    Si falta: {substitutionPolicyShortLabel[item.ifMissing]}
+                  </span>
+                )}
                 {item.mark && itemNote[item.mark] && (
                   <strong> ({itemNote[item.mark]})</strong>
                 )}

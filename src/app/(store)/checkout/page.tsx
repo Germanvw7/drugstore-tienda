@@ -10,6 +10,7 @@ import { stores, storeAddress } from "@/data/stores";
 import { useStoreStatus } from "@/components/HoursProvider";
 import { Customer, fullAddress, useMyOrders } from "@/lib/my-orders";
 import { useShop } from "@/lib/shop-store";
+import { substitutionPolicyShortLabel } from "@/lib/order-labels";
 import { storeInfo } from "@/data/store-info";
 import { DeliveryMethod, PaymentMethod, SubstitutionPolicy } from "@/types";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -40,6 +41,10 @@ export default function CheckoutPage() {
   const [cash, setCash] = useState<CashDraft>("");
   const [substitutionPolicy, setSubstitutionPolicy] =
     useState<SubstitutionPolicy>("consultar");
+  // Solo los productos en los que eligió algo distinto.
+  const [ifMissing, setIfMissing] = useState<
+    Record<string, SubstitutionPolicy | undefined>
+  >({});
   const [adult, setAdult] = useState(false);
   // El servidor también lo pide, por si el carrito es viejo.
   const [adultAsked, setAdultAsked] = useState(false);
@@ -109,6 +114,7 @@ export default function CheckoutPage() {
             name: item.name,
             quantity: item.quantity,
             lineTotal: priceLine(item).total,
+            ifMissing: ifMissing[item.productId],
           })),
           subtotal,
           deliveryFee,
@@ -392,6 +398,44 @@ export default function CheckoutPage() {
                 </button>
               ))}
             </div>
+            {items.length > 1 && (
+              <details className="mt-3 text-sm">
+                <summary className="cursor-pointer py-1 font-semibold text-brand-yellow">
+                  Elegir algo distinto en algún producto
+                </summary>
+                <ul className="mt-2 flex flex-col gap-3">
+                  {items.map((item) => (
+                    <li key={item.productId}>
+                      <label className="flex flex-col gap-1 text-brand-cream/80">
+                        {item.name}
+                        <select
+                          value={ifMissing[item.productId] ?? ""}
+                          onChange={(e) => {
+                            const policy = e.target.value as
+                              | SubstitutionPolicy
+                              | "";
+                            setIfMissing((all) => ({
+                              ...all,
+                              [item.productId]: policy || undefined,
+                            }));
+                          }}
+                          className="w-full rounded-lg border border-brand-yellow/20 bg-brand-black-soft px-3 py-2 text-brand-cream focus:border-brand-yellow focus:outline-none"
+                        >
+                          <option value="">Igual que el resto</option>
+                          {Object.entries(substitutionPolicyShortLabel).map(
+                            ([value, label]) => (
+                              <option key={value} value={value}>
+                                {label}
+                              </option>
+                            )
+                          )}
+                        </select>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </div>
 
           <textarea

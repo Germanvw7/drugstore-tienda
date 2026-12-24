@@ -125,7 +125,14 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
-  if (!VALID_SUBSTITUTION_POLICIES.includes(body.substitutionPolicy)) {
+  const ifMissing = new Map(
+    body.items.map((i) => [i.productId, i.ifMissing ?? body.substitutionPolicy])
+  );
+  if (
+    ![body.substitutionPolicy, ...ifMissing.values()].every((policy) =>
+      VALID_SUBSTITUTION_POLICIES.includes(policy)
+    )
+  ) {
     return NextResponse.json(
       { error: "Elegí qué hacer si falta algún producto." },
       { status: 400 }
@@ -150,6 +157,10 @@ export async function POST(req: NextRequest) {
       pricingMode: price.mode,
       promo: price.mode === "promo" ? product.promo : undefined,
       alcohol: product.alcohol || undefined,
+      ifMissing:
+        ifMissing.get(productId) === body.substitutionPolicy
+          ? undefined
+          : ifMissing.get(productId),
     };
   });
   const subtotal = items.reduce((sum, i) => sum + i.lineTotal, 0);

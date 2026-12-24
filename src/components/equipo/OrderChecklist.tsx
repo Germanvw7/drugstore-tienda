@@ -20,7 +20,7 @@ export default function OrderChecklist({
 }: {
   order: StaffOrder;
   readyLink: string | null; // null si el teléfono no sirve para WhatsApp
-  missingLink: string | null;
+  missingLink: string | null; // null si no hay nada para consultarle
 }) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
@@ -125,39 +125,36 @@ export default function OrderChecklist({
 
       {missing.length > 0 && !closed && (
         <div className="mt-3 rounded-xl border border-brand-red/40 bg-brand-red/10 p-3 text-sm text-brand-cream">
-          <p>
-            Para lo que falta, el cliente pidió:{" "}
-            <strong>{substitutionPolicyLabel[order.substitutionPolicy]}</strong>
-          </p>
-          {editable &&
-            order.substitutionPolicy === "consultar" &&
-            missingLink && (
-              <div className="mt-3">
-                <WhatsAppLink href={missingLink}>
-                  Preguntarle por WhatsApp
-                </WhatsAppLink>
-              </div>
-            )}
-          {editable && order.substitutionPolicy !== "no_reemplazar" && (
-            <ul className="mt-3 flex flex-col gap-2">
-              {missing.map((item) => (
-                <li key={item.productId}>
+          <p>Para lo que falta, el cliente pidió:</p>
+          <ul className="mt-2 flex flex-col gap-3">
+            {missing.map((item) => (
+              <li key={item.productId}>
+                {item.name}:{" "}
+                <strong>{substitutionPolicyLabel[item.ifMissing]}</strong>
+                {editable && item.ifMissing !== "no_reemplazar" && (
                   <button
                     type="button"
                     disabled={saving}
                     onClick={() =>
                       save({ productId: item.productId, mark: "reemplazado" })
                     }
-                    className="w-full rounded-lg border border-brand-yellow/40 px-3 py-2 text-left font-semibold text-brand-yellow"
+                    className="mt-1 w-full rounded-lg border border-brand-yellow/40 px-3 py-2 text-left font-semibold text-brand-yellow"
                   >
-                    {order.substitutionPolicy === "consultar"
+                    {item.ifMissing === "consultar"
                       ? "El cliente aceptó un reemplazo de"
                       : "Puse uno similar a"}{" "}
                     {item.name}
                   </button>
-                </li>
-              ))}
-            </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+          {editable && missingLink && (
+            <div className="mt-3">
+              <WhatsAppLink href={missingLink}>
+                Preguntarle por WhatsApp
+              </WhatsAppLink>
+            </div>
           )}
           <p className="mt-3">
             {order.toRefund

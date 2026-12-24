@@ -17,7 +17,9 @@ export default async function StaffOrderPage({
   const staff = await requireStaff();
   const order = await getStaffOrder((await params).id, staff.storeId);
   if (!order) notFound();
-  const missing = order.items.filter((i) => i.mark === "falta");
+  const toAsk = order.items.filter(
+    (i) => i.mark === "falta" && i.ifMissing === "consultar"
+  );
 
   return (
     <>
@@ -70,13 +72,17 @@ export default async function StaffOrderPage({
           order.customerPhone,
           readyMessage(order, staff.storeId)
         )}
-        missingLink={whatsappLink(
-          order.customerPhone,
-          missingMessage(
-            order,
-            missing.map((i) => i.name)
-          )
-        )}
+        missingLink={
+          toAsk.length > 0
+            ? whatsappLink(
+                order.customerPhone,
+                missingMessage(
+                  order,
+                  toAsk.map((i) => i.name)
+                )
+              )
+            : null
+        }
       />
     </>
   );

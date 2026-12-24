@@ -32,6 +32,7 @@ export function toStaffOrder(order: Order): StaffOrder {
       name: i.name,
       quantity: i.quantity,
       mark: order.preparation[i.productId],
+      ifMissing: i.ifMissing ?? order.substitutionPolicy,
     })),
   };
 }

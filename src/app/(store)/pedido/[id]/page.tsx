@@ -12,7 +12,10 @@ import {
 } from "@/lib/price";
 import { storeAddress } from "@/data/stores";
 import { storeInfo } from "@/data/store-info";
-import { substitutionPolicyLabel } from "@/lib/order-labels";
+import {
+  substitutionPolicyLabel,
+  substitutionPolicyShortLabel,
+} from "@/lib/order-labels";
 
 const paymentStatusLabel: Record<string, string> = {
   paid: "Pagado ✅",
@@ -135,6 +138,11 @@ export default async function OrderPage({
                   {prepared && preparationNote[mark(item.productId)] && (
                     <span className="ml-1 text-xs text-brand-yellow">
                       ({preparationNote[mark(item.productId)]})
+                    </span>
+                  )}
+                  {item.ifMissing && (
+                    <span className="block text-xs text-brand-cream/60">
+                      Si falta: {substitutionPolicyShortLabel[item.ifMissing]}
                     </span>
                   )}
                   {item.refunded && (

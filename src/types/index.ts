@@ -210,6 +210,7 @@ export type OrderItem = {
   promo?: Promo; // la que se le aplicó
   refunded?: boolean;
   alcohol?: boolean;
+  ifMissing?: SubstitutionPolicy; // si eligió algo distinto al resto
 };
 
 export type OrderRefund = {
@@ -339,6 +340,7 @@ export type StaffOrder = Pick<
     name: string;
     quantity: number;
     mark?: PreparationMark;
+    ifMissing: SubstitutionPolicy;
   }[];
 };
 
