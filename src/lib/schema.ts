@@ -4,7 +4,7 @@ import type { Db } from "@/lib/db";
 
 // Hay que subirla con cada cambio de tablas o de catálogo: mientras coincida
 // con la guardada en la base, no se vuelve a revisar nada.
-const SCHEMA_VERSION = 12;
+const SCHEMA_VERSION = 13;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)`,
@@ -134,6 +134,24 @@ const TABLES = [
     close TEXT,
     PRIMARY KEY (storeId, day)
   )`,
+  `CREATE TABLE IF NOT EXISTS suppliers (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    phone TEXT,
+    note TEXT
+  )`,
+  `CREATE TABLE IF NOT EXISTS supplier_products (
+    supplierId TEXT NOT NULL,
+    productId TEXT NOT NULL,
+    PRIMARY KEY (supplierId, productId)
+  )`,
+  `CREATE TABLE IF NOT EXISTS stock_requests (
+    id TEXT PRIMARY KEY,
+    productId TEXT NOT NULL,
+    storeId TEXT,
+    phone TEXT NOT NULL,
+    createdAt TEXT NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS cash_closings (
     storeId TEXT NOT NULL,
     day TEXT NOT NULL,
@@ -172,6 +190,8 @@ const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
   ["sales", "paymentMethod", "TEXT"],
   ["orders", "collectedAt", "TEXT"],
   ["offers", "startsOn", "TEXT"],
+  ["products", "cost", "REAL"],
+  ["orders", "costsJson", "TEXT"],
   ["offers", "endsOn", "TEXT"],
 ];
 
@@ -282,6 +302,13 @@ export async function migrate(
     await addMissingColumns(tx);
     for (const sql of LATE_INDEXES) await tx.run(sql);
     await seedCatalog(tx, version);
+    if (version < 13) {
+      // Los proveedores eran solo un nombre escrito en cada encargo.
+      await tx.run(
+        `INSERT OR IGNORE INTO suppliers (id, name)
+           SELECT id, supplier FROM purchases ORDER BY createdAt DESC`
+      );
+    }
     await tx.run(
       `INSERT INTO meta (key, value) VALUES ('schema', ?)
        ON CONFLICT (key) DO UPDATE SET value = excluded.value`,

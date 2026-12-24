@@ -1,13 +1,11 @@
 import Link from "next/link";
 import PriceEditor from "@/components/admin/PriceEditor";
-import { listProducts } from "@/lib/products";
+import { listAdminProducts } from "@/lib/products";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminPreciosPage() {
-  const products = (await listProducts()).sort((a, b) =>
-    a.name.localeCompare(b.name, "es")
-  );
+  const products = await listAdminProducts();
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10">
@@ -22,7 +20,8 @@ export default async function AdminPreciosPage() {
       </h1>
       <p className="mt-1 text-sm text-brand-cream/60">
         Escribí los precios nuevos o sumá un porcentaje. Nada cambia en la
-        tienda hasta que guardes.
+        tienda hasta que guardes. El costo es opcional: lo ven solo ustedes y
+        sirve para calcular la ganancia en Reportes.
       </p>
       <PriceEditor products={products} />
     </div>

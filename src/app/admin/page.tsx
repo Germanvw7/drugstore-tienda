@@ -11,6 +11,7 @@ import { storeStatus } from "@/lib/hours";
 import { getSchedules } from "@/lib/store-hours";
 import { dayTotals } from "@/lib/sales";
 import { listStockAlerts } from "@/lib/stock";
+import { listWaitedProducts } from "@/lib/stock-requests";
 import { OrderStatus } from "@/types";
 
 export const dynamic = "force-dynamic";
@@ -42,7 +43,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 
 export default async function AdminHomePage() {
   const today = businessDay();
-  const [byStore, open, refunds, alerts] = await Promise.all([
+  const [byStore, open, refunds, alerts, waited] = await Promise.all([
     Promise.all(
       stores.map(async (store) => ({
         store,
@@ -54,7 +55,11 @@ export default async function AdminHomePage() {
     listOpenOrders(),
     listOrdersToRefund(),
     listStockAlerts(),
+    listWaitedProducts(),
   ]);
+  const toNotify = waited
+    .flatMap((p) => p.requests)
+    .filter((r) => r.available).length;
   const total = byStore.reduce((sum, s) => sum + s.today.total, 0);
   const waiting = open.filter((o) => !awaitsPayment(o));
   const oldest = waiting.find((o) => o.status === "nuevo");
@@ -192,6 +197,22 @@ export default async function AdminHomePage() {
             Cambiar el horario →
           </Link>
         </Card>
+
+        {toNotify > 0 && (
+          <Card title="Clientes para avisar">
+            <p className="mt-2 text-sm text-brand-cream/80">
+              {toNotify === 1
+                ? "Volvió un producto que esperaba 1 cliente."
+                : `Volvieron productos que esperaban ${countLabel(toNotify, "cliente")}.`}
+            </p>
+            <Link
+              href="/admin/stock/avisos"
+              className="mt-3 inline-block text-sm font-semibold text-brand-yellow hover:underline"
+            >
+              Avisarles →
+            </Link>
+          </Card>
+        )}
 
         {refunds.length > 0 && (
           <Card title="Plata para devolver">

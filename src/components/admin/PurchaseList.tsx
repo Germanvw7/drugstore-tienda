@@ -1,17 +1,22 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { formatDateTime } from "@/lib/business-day";
 import { formatQty } from "@/lib/quantity";
 import { notifyStockChanged } from "@/lib/stock-events";
-import { Purchase } from "@/types";
+import { purchaseMessage, whatsappLink } from "@/lib/whatsapp";
+import WhatsAppLink from "@/components/WhatsAppLink";
+import { Purchase, Supplier } from "@/types";
 
 function PendingPurchase({
   purchase,
+  phone,
   onReceived,
 }: {
   purchase: Purchase;
+  phone?: string; // del proveedor
   onReceived: (uncounted: string[]) => void;
 }) {
   const router = useRouter();
@@ -43,6 +48,8 @@ function PendingPurchase({
       setSaving(false);
     }
   }
+
+  const whatsapp = phone && whatsappLink(phone, purchaseMessage(purchase));
 
   return (
     <li className="rounded-2xl border border-brand-yellow/30 p-4">
@@ -109,6 +116,22 @@ function PendingPurchase({
             {error}
           </p>
         )}
+        {mode === "idle" && (
+          <div className="mt-3 text-sm">
+            {whatsapp ? (
+              <WhatsAppLink href={whatsapp}>
+                Mandar el encargo por WhatsApp
+              </WhatsAppLink>
+            ) : (
+              <Link
+                href="/admin/encargos/proveedores"
+                className="font-semibold text-brand-yellow hover:underline"
+              >
+                Cargar su teléfono para mandarlo por WhatsApp →
+              </Link>
+            )}
+          </div>
+        )}
         <div className="mt-3 flex flex-wrap items-center gap-4">
           {mode === "idle" && (
             <>
@@ -173,7 +196,13 @@ function PendingPurchase({
   );
 }
 
-export default function PurchaseList({ purchases }: { purchases: Purchase[] }) {
+export default function PurchaseList({
+  purchases,
+  suppliers,
+}: {
+  purchases: Purchase[];
+  suppliers: Supplier[];
+}) {
   const [uncounted, setUncounted] = useState<string[]>([]);
   const pending = purchases.filter((p) => p.status === "pendiente");
   const closed = purchases.filter((p) => p.status !== "pendiente");
@@ -204,6 +233,11 @@ export default function PurchaseList({ purchases }: { purchases: Purchase[] }) {
               <PendingPurchase
                 key={p.id}
                 purchase={p}
+                phone={
+                  suppliers.find(
+                    (s) => s.name.toLowerCase() === p.supplier.toLowerCase()
+                  )?.phone
+                }
                 onReceived={setUncounted}
               />
             ))}

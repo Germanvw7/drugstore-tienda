@@ -1,7 +1,7 @@
 import { StoreId, stores } from "@/data/stores";
 import { addDays, businessDay, businessDayRange } from "@/lib/business-day";
 import { db } from "@/lib/db";
-import { listOrdersBetween } from "@/lib/orders";
+import { listOrderCosts, listOrdersBetween } from "@/lib/orders";
 import { netTotal } from "@/lib/price";
 import { roundQty } from "@/lib/quantity";
 import { chargedItems, isOnlineSale, listSalesBetween } from "@/lib/sales";
@@ -20,6 +20,7 @@ type Ticket = {
     name: string;
     quantity: number;
     lineTotal: number;
+    cost?: number;
   }[];
 };
 
@@ -29,6 +30,11 @@ export type Report = {
   /** Lo vendido en el período anterior, hasta el mismo momento. */
   previous: number;
   byStore: { storeId: StoreId; total: number }[];
+  /** De lo que tenía el costo cargado al venderse. */
+  profit: number;
+  profitSales: number;
+  /** Lo que sumaron los productos vendidos sin costo cargado. */
+  withoutCost: number;
   /** Días de la semana, o semanas del mes. */
   bars: { from: string; to: string; total: number }[];
   best: { productId: string; name: string; quantity: number; total: number }[];
@@ -59,6 +65,7 @@ async function ticketsBetween(
   to: string
 ): Promise<Ticket[]> {
   const tickets: Ticket[] = [];
+  const orderCosts = await listOrderCosts(from, to);
   for (const storeId of storeIds) {
     for (const sale of await listSalesBetween(storeId, [from, to])) {
       if (sale.voidedAt) continue;
@@ -76,11 +83,27 @@ async function ticketsBetween(
         day: businessDay(new Date(order.createdAt)),
         storeId,
         total,
-        items: chargedItems(order),
+        items: chargedItems(order).map((item) => ({
+          ...item,
+          cost: orderCosts.get(order.id)?.[item.productId],
+        })),
       });
     }
   }
   return tickets;
+}
+
+function profitOf(tickets: Ticket[]) {
+  const result = { profit: 0, profitSales: 0, withoutCost: 0 };
+  for (const item of tickets.flatMap((t) => t.items)) {
+    if (item.cost === undefined) {
+      result.withoutCost += item.lineTotal;
+    } else {
+      result.profit += item.lineTotal - item.cost * item.quantity;
+      result.profitSales += item.lineTotal;
+    }
+  }
+  return result;
 }
 
 const sum = (tickets: Ticket[]) => tickets.reduce((s, t) => s + t.total, 0);
@@ -158,6 +181,7 @@ export async function getReport(
   return {
     total: sum(tickets),
     count: tickets.length,
+    ...profitOf(tickets),
     previous: sum(await ticketsBetween(storeIds, previousStart, previousEnd)),
     byStore: storeIds.map((id) => ({
       storeId: id,

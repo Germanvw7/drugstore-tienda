@@ -3,6 +3,7 @@ import { StoreId } from "@/data/stores";
 import { db, transaction } from "@/lib/db";
 import { getProductById } from "@/lib/products";
 import { receiveStock, StockError } from "@/lib/stock";
+import { learnSupplier } from "@/lib/suppliers";
 import { Purchase, PurchaseItem } from "@/types";
 
 type PurchaseRow = Omit<Purchase, "items" | "note" | "closedAt"> & {
@@ -37,13 +38,6 @@ export async function listPurchases(storeId: StoreId): Promise<Purchase[]> {
   return rows.map(rowToPurchase);
 }
 
-export async function listSuppliers(): Promise<string[]> {
-  const rows = await db.all<{ supplier: string }>(
-    `SELECT DISTINCT supplier FROM purchases ORDER BY supplier COLLATE NOCASE`
-  );
-  return rows.map((r) => r.supplier);
-}
-
 export async function createPurchase(input: {
   storeId: StoreId;
   supplier: string;
@@ -51,24 +45,30 @@ export async function createPurchase(input: {
   lines: { productId: string; quantity: number }[];
 }): Promise<Purchase> {
   const id = nanoid(10);
-  const items: PurchaseItem[] = [];
-  for (const { productId, quantity } of input.lines) {
-    const product = await getProductById(productId);
-    if (!product) throw new StockError("Uno de los productos ya no existe.");
-    items.push({ productId, name: product.name, quantity });
-  }
-  await db.run(
-    `INSERT INTO purchases (id, createdAt, storeId, supplier, note, status, itemsJson)
-     VALUES (?, ?, ?, ?, ?, 'pendiente', ?)`,
-    [
-      id,
-      new Date().toISOString(),
-      input.storeId,
+  await transaction(async () => {
+    const items: PurchaseItem[] = [];
+    for (const { productId, quantity } of input.lines) {
+      const product = await getProductById(productId);
+      if (!product) throw new StockError("Uno de los productos ya no existe.");
+      items.push({ productId, name: product.name, quantity });
+    }
+    const supplier = await learnSupplier(
       input.supplier,
-      input.note ?? null,
-      JSON.stringify(items),
-    ]
-  );
+      items.map((i) => i.productId)
+    );
+    await db.run(
+      `INSERT INTO purchases (id, createdAt, storeId, supplier, note, status, itemsJson)
+       VALUES (?, ?, ?, ?, ?, 'pendiente', ?)`,
+      [
+        id,
+        new Date().toISOString(),
+        input.storeId,
+        supplier,
+        input.note ?? null,
+        JSON.stringify(items),
+      ]
+    );
+  });
   return (await getPurchase(id)) as Purchase;
 }
 

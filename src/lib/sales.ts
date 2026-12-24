@@ -73,6 +73,7 @@ export async function createSale(
         lineTotal: price.total,
         pricingMode: price.mode,
         promo: price.mode === "promo" ? product.promo : undefined,
+        cost: product.cost,
       });
     }
 

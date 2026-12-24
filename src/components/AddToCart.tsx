@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import NotifyMe from "@/components/NotifyMe";
 import QuantityStepper from "@/components/QuantityStepper";
 import { stores } from "@/data/stores";
 import { formatShortDay } from "@/lib/business-day";
@@ -96,11 +98,21 @@ export default function AddToCart({
         )}
       </div>
 
-      {soldOut ? (
-        <p className="rounded-full border border-brand-cream/20 py-2 text-center text-sm font-semibold text-brand-cream/60">
-          Sin stock
-        </p>
-      ) : (
+      {soldOut && large && (
+        <>
+          <p className="font-semibold text-brand-cream">Sin stock</p>
+          <NotifyMe key={storeId} productId={product.id} />
+        </>
+      )}
+      {soldOut && !large && (
+        <Link
+          href={`/productos/${product.slug}`}
+          className="rounded-full border border-brand-yellow/40 py-2 text-center text-sm font-semibold text-brand-yellow"
+        >
+          Avisame cuando haya
+        </Link>
+      )}
+      {!soldOut && (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <QuantityStepper
             quantity={quantity}

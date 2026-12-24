@@ -33,6 +33,7 @@ type ProductRow = {
   alertName: string | null;
   photoVersion: string | null;
   unitsPerBox: number | null;
+  cost: number | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -89,6 +90,7 @@ function rowToAdminProduct(row: ProductRow): AdminProduct {
     ...rowToProduct(row),
     section: sectionOf(row.category),
     unitsPerBox: row.unitsPerBox ?? undefined,
+    cost: row.cost ?? undefined,
     alertName: row.alertName ?? undefined,
   };
 }
@@ -112,6 +114,14 @@ export async function listProducts(): Promise<Product[]> {
     `${selectProducts()} ORDER BY createdAt DESC`
   )) as ProductRow[];
   return rows.map(rowToProduct);
+}
+
+/** Con los datos internos: solo para el panel. */
+export async function listAdminProducts(): Promise<AdminProduct[]> {
+  const rows = await db.all<ProductRow>(
+    `${selectProducts()} ORDER BY name COLLATE NOCASE`
+  );
+  return rows.map(rowToAdminProduct);
 }
 
 export async function listActiveProducts(): Promise<Product[]> {
@@ -253,27 +263,36 @@ export async function updateProduct(
 
 export type PriceChange = {
   id: string;
-  retailPrice: number;
+  retailPrice?: number;
   wholesalePrice?: number;
+  cost?: number | null; // null lo borra
 };
 
-/** Guarda precios nuevos. El que no tenía precio pasa a verse en la tienda. */
+/**
+ * Guarda precios y costos nuevos. El que no tenía precio pasa a verse en la
+ * tienda.
+ */
 export async function updatePrices(changes: PriceChange[]): Promise<number> {
   return transaction(async () => {
     let updated = 0;
     for (const change of changes) {
       updated += await db.run(
         `UPDATE products SET
-          active = CASE WHEN retailPrice <= 0 THEN 1 ELSE active END,
-          retailPrice = ?, wholesalePrice = COALESCE(?, wholesalePrice),
-          updatedAt = ?
-        WHERE id = ?`,
-        [
-          change.retailPrice,
-          change.wholesalePrice ?? null,
-          new Date().toISOString(),
-          change.id,
-        ]
+          active = CASE WHEN retailPrice <= 0 AND @retailPrice > 0
+            THEN 1 ELSE active END,
+          retailPrice = COALESCE(@retailPrice, retailPrice),
+          wholesalePrice = COALESCE(@wholesalePrice, wholesalePrice),
+          cost = CASE WHEN @hasCost THEN @cost ELSE cost END,
+          updatedAt = @updatedAt
+        WHERE id = @id`,
+        {
+          id: change.id,
+          retailPrice: change.retailPrice ?? null,
+          wholesalePrice: change.wholesalePrice ?? null,
+          hasCost: change.cost === undefined ? 0 : 1,
+          cost: change.cost ?? null,
+          updatedAt: new Date().toISOString(),
+        }
       );
     }
     return updated;
@@ -286,5 +305,7 @@ export async function deleteProduct(id: string): Promise<void> {
     await db.run(`DELETE FROM product_stock WHERE productId = ?`, [id]);
     await db.run(`DELETE FROM offer_products WHERE productId = ?`, [id]);
     await db.run(`DELETE FROM product_photos WHERE productId = ?`, [id]);
+    await db.run(`DELETE FROM supplier_products WHERE productId = ?`, [id]);
+    await db.run(`DELETE FROM stock_requests WHERE productId = ?`, [id]);
   });
 }

@@ -195,6 +195,37 @@ export default async function AdminReportesPage({
           )}
         </Card>
 
+        <Card title="Ganancia">
+          {report.profitSales > 0 ? (
+            <>
+              <p className="mt-1 font-display text-3xl font-extrabold tabular-nums text-brand-yellow">
+                {formatCurrency(report.profit)}
+              </p>
+              <p className="mt-1 text-sm text-brand-cream/70">
+                Lo vendido menos lo que costó, sobre{" "}
+                {formatCurrency(report.profitSales)} en ventas. No descuenta
+                gastos ni comisiones.
+              </p>
+            </>
+          ) : (
+            <p className="mt-2 text-sm text-brand-cream/60">
+              Todavía no hay ventas de productos con el costo cargado.
+            </p>
+          )}
+          {report.withoutCost > 0 && (
+            <p className="mt-2 text-sm text-brand-cream/80">
+              Quedaron afuera {formatCurrency(report.withoutCost)} de productos
+              que no tenían el costo cargado.
+            </p>
+          )}
+          <Link
+            href="/admin/productos/precios"
+            className="mt-3 inline-block text-sm font-semibold text-brand-yellow hover:underline"
+          >
+            Cargar costos →
+          </Link>
+        </Card>
+
         <Card title={period === "semana" ? "Por día" : "Por semana"}>
           <ul className="mt-3 flex flex-col gap-2 text-sm">
             {report.bars.map((b) => (
@@ -269,8 +300,7 @@ export default async function AdminReportesPage({
       </div>
       <p className="mt-4 text-xs text-brand-cream/60">
         Suma el mostrador y la página, sin lo anulado, lo cancelado ni lo de
-        Mercado Pago sin pagar. Es lo que se vendió, no la ganancia: todavía no
-        se carga cuánto cuesta cada producto.
+        Mercado Pago sin pagar.
       </p>
     </div>
   );

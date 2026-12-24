@@ -32,6 +32,32 @@ type CreateOrderInput = {
   total: number;
 };
 
+/** Costo de una unidad de cada producto que lo tiene cargado. */
+async function productCosts(ids: string[]): Promise<Record<string, number>> {
+  const rows = await db.all<{ id: string; cost: number }>(
+    `SELECT id, cost FROM products WHERE cost IS NOT NULL
+       AND id IN (${ids.map(() => "?").join(", ")})`,
+    ids
+  );
+  return Object.fromEntries(rows.map((r) => [r.id, r.cost]));
+}
+
+/**
+ * Los costos del día en que se hizo cada pedido. Van aparte porque el pedido
+ * lo ve el cliente.
+ */
+export async function listOrderCosts(
+  from: string,
+  to: string
+): Promise<Map<string, Record<string, number>>> {
+  const rows = await db.all<{ id: string; costsJson: string }>(
+    `SELECT id, costsJson FROM orders
+       WHERE createdAt >= ? AND createdAt < ? AND costsJson IS NOT NULL`,
+    [from, to]
+  );
+  return new Map(rows.map((r) => [r.id, JSON.parse(r.costsJson)]));
+}
+
 export async function createOrder(input: CreateOrderInput): Promise<Order> {
   const order: Order = {
     id: nanoid(10),
@@ -55,11 +81,13 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
       id, createdAt, customerName, customerPhone, customerEmail,
       deliveryMethod, address, notes, paymentMethod, paymentStatus, status,
       substitutionPolicy, itemsJson, subtotal, deliveryFee, total,
-      mpPreferenceId, mpPaymentId, refundsJson, refundedAmount, storeId, cashWith
+      mpPreferenceId, mpPaymentId, refundsJson, refundedAmount, storeId, cashWith,
+      costsJson
     ) VALUES (@id, @createdAt, @customerName, @customerPhone, @customerEmail,
       @deliveryMethod, @address, @notes, @paymentMethod, @paymentStatus, @status,
       @substitutionPolicy, @itemsJson, @subtotal, @deliveryFee, @total,
-      @mpPreferenceId, @mpPaymentId, @refundsJson, @refundedAmount, @storeId, @cashWith)`,
+      @mpPreferenceId, @mpPaymentId, @refundsJson, @refundedAmount, @storeId, @cashWith,
+      @costsJson)`,
       {
         id: order.id,
         createdAt: order.createdAt,
@@ -83,6 +111,9 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
         mpPreferenceId: null,
         mpPaymentId: null,
         refundsJson: JSON.stringify(order.refunds),
+        costsJson: JSON.stringify(
+          await productCosts(order.items.map((i) => i.productId))
+        ),
       }
     );
   });

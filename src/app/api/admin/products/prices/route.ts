@@ -8,7 +8,7 @@ function isPrice(value: unknown): value is number {
   return typeof value === "number" && value > 0 && value <= MAX_PRICE;
 }
 
-/** Cambia muchos precios juntos: o entran todos o no entra ninguno. */
+/** Cambia muchos precios y costos juntos: o entran todos o no entra ninguno. */
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const changes: unknown = body?.changes;
@@ -19,8 +19,9 @@ export async function POST(req: NextRequest) {
     !changes.every(
       (c) =>
         typeof c?.id === "string" &&
-        isPrice(c.retailPrice) &&
-        (c.wholesalePrice === undefined || isPrice(c.wholesalePrice))
+        (c.retailPrice === undefined || isPrice(c.retailPrice)) &&
+        (c.wholesalePrice === undefined || isPrice(c.wholesalePrice)) &&
+        (c.cost === undefined || c.cost === null || isPrice(c.cost))
     )
   ) {
     return NextResponse.json(

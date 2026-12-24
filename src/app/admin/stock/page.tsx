@@ -4,6 +4,7 @@ import StockTable from "@/components/admin/StockTable";
 import { stores } from "@/data/stores";
 import { currentAdminStore } from "@/lib/admin-store";
 import { listStoreProducts } from "@/lib/products";
+import { listWaitedProducts } from "@/lib/stock-requests";
 import { sectionLabel, sections } from "@/lib/sections";
 import { StockSection } from "@/types";
 
@@ -19,6 +20,7 @@ export default async function AdminStockPage({
     seccion === "descartables" ? "descartables" : "mercaderia";
   const storeId = await currentAdminStore();
   const products = await listStoreProducts(storeId);
+  const waited = await listWaitedProducts();
   const otherStore = stores.find((s) => s.id !== storeId)!;
   const otherStock = Object.fromEntries(
     (await listStoreProducts(otherStore.id)).map((p) => [p.id, p.stock])
@@ -41,6 +43,13 @@ export default async function AdminStockPage({
         Estas cantidades se ven solo en el panel. En la tienda aparece
         únicamente “Sin stock” cuando un producto se agota.
       </p>
+
+      <Link
+        href="/admin/stock/avisos"
+        className="mt-2 inline-block text-sm font-semibold text-brand-yellow hover:underline"
+      >
+        Lo que piden y no hay ({waited.length}) →
+      </Link>
 
       <StorePicker current={storeId} />
 

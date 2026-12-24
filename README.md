@@ -37,7 +37,13 @@ Encargos se manejan por local, con un selector arriba. Desde ahí podés:
   motivo en el historial.
 - **Pases**: en Stock, "Pasar" manda mercadería al otro local, por unidad o por
   caja. Sale de uno y entra en el otro en el mismo momento.
-- **Encargos**: pedidos a proveedores. Se suman al stock cuando se reciben.
+- **Encargos**: pedidos a proveedores. Se suman al stock cuando se reciben. En
+  **Proveedores** va el teléfono y qué trae cada uno; con eso, un botón abre
+  WhatsApp con el encargo escrito.
+- **Costos**: se cargan en "Cambiar precios" y solo se ven en el panel. Cada
+  venta guarda el costo de ese día, y Reportes muestra la ganancia.
+- **Lo que piden y no hay** (en Stock): clientes que dejaron el teléfono en un
+  producto agotado, con un botón para avisarles cuando vuelve.
 - **Productos**: cargar, editar, ocultar (sin borrar) o eliminar productos,
   marcar cuáles aparecen destacados en el Inicio, y marcar cuáles están en
   **oferta** (con un precio anterior opcional para mostrar el descuento

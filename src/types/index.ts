@@ -61,6 +61,7 @@ export type StockSection = "mercaderia" | "descartables";
 export type AdminProduct = Product & {
   section: StockSection;
   unitsPerBox?: number; // de la última carga por caja
+  cost?: number; // lo que les cuesta a los dueños
   alertName?: string; // en plural, para el aviso: "cajas de pizza"
 };
 
@@ -111,6 +112,7 @@ export type SaleItem = {
   lineTotal: number;
   pricingMode: PricingMode;
   promo?: Promo; // la que se le aplicó
+  cost?: number; // de una unidad, el día de la venta
 };
 
 export type Sale = {
@@ -257,6 +259,32 @@ export type PurchaseItem = {
   name: string;
   quantity: number;
   received?: number;
+};
+
+export type SupplierInput = {
+  name: string;
+  phone?: string;
+  note?: string;
+  productIds: string[]; // lo que trae
+};
+
+export type Supplier = SupplierInput & { id: string };
+
+/** Un cliente que quiere saber cuándo vuelve un producto. */
+export type StockRequest = {
+  id: string;
+  productId: string;
+  storeId?: StoreId; // sin local, cualquiera de los dos
+  phone: string;
+  createdAt: string;
+};
+
+/** Un producto que esperan, con dónde ya hay. */
+export type WaitedProduct = {
+  productId: string;
+  name: string;
+  slug: string;
+  requests: (StockRequest & { available: boolean })[];
 };
 
 /** Encargo a un proveedor. */

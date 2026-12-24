@@ -1,7 +1,8 @@
 import { storeAddress, StoreId } from "@/data/stores";
 import { storeInfo } from "@/data/store-info";
 import { formatCurrency } from "@/lib/price";
-import { StaffOrder } from "@/types";
+import { formatQty } from "@/lib/quantity";
+import { Purchase, StaffOrder } from "@/types";
 
 // Los clientes escriben el teléfono como lo dicen: sin característica es local.
 const LOCAL_AREA = storeInfo.phone.slice(0, 3);
@@ -20,6 +21,11 @@ function nationalNumber(phone: string): string | null {
   if (digits.length === 9) digits = digits.replace(/^15/, "");
   if (digits.length === 7) digits = LOCAL_AREA + digits;
   return digits.length === 10 ? digits : null;
+}
+
+/** Si se puede abrir un chat con ese teléfono. */
+export function isWhatsappPhone(phone: string): boolean {
+  return nationalNumber(phone) !== null;
 }
 
 /** Abre WhatsApp con el mensaje escrito; null si el teléfono no sirve. */
@@ -53,4 +59,19 @@ export function readyMessage(order: Contact, storeId: StoreId): string {
 
 export function missingMessage(order: Contact, names: string[]): string {
   return `${greeting(order)} No nos queda: ${names.join(", ")}. ¿Querés que te mandemos algo similar o lo sacamos del pedido?`;
+}
+
+export function purchaseMessage(purchase: Purchase): string {
+  return [
+    `¡Hola! Te hacemos un encargo de ${storeInfo.name}, para ${storeAddress(purchase.storeId)}:`,
+    ...purchase.items.map((i) => `• ${formatQty(i.quantity)} × ${i.name}`),
+    purchase.note,
+    "¿Nos confirmás? ¡Gracias!",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+export function backInStockMessage(product: string, url: string): string {
+  return `¡Hola! Te escribimos de ${storeInfo.name}: ya tenemos ${product}. Podés pedirlo acá: ${url}`;
 }

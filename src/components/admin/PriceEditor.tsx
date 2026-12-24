@@ -7,10 +7,16 @@ import { formatCurrency } from "@/lib/price";
 import { countLabel } from "@/lib/quantity";
 import { matchesSearch } from "@/lib/search";
 import { send } from "@/lib/send";
-import { Product } from "@/types";
+import { AdminProduct } from "@/types";
 
-type Field = "retailPrice" | "wholesalePrice";
+type Field = "retailPrice" | "wholesalePrice" | "cost";
 type Drafts = Record<string, Partial<Record<Field, string>>>;
+
+const fieldLabel: Record<Field, string> = {
+  retailPrice: "Precio",
+  wholesalePrice: "Mayorista",
+  cost: "Costo",
+};
 
 const fieldClass =
   "rounded-lg border border-brand-yellow/20 bg-brand-black-soft px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none";
@@ -23,7 +29,11 @@ function adjusted(price: number, percent: number, step: number): number {
   );
 }
 
-export default function PriceEditor({ products }: { products: Product[] }) {
+export default function PriceEditor({
+  products,
+}: {
+  products: AdminProduct[];
+}) {
   const router = useRouter();
   const [drafts, setDrafts] = useState<Drafts>({});
   const [search, setSearch] = useState("");
@@ -39,15 +49,26 @@ export default function PriceEditor({ products }: { products: Product[] }) {
     (p) =>
       (!category || p.category === category) && matchesSearch(p.name, search)
   );
-  const value = (p: Product, field: Field) =>
+  const value = (p: AdminProduct, field: Field) =>
     drafts[p.id]?.[field] ?? (p[field] ? String(p[field]) : "");
-  const isChanged = (p: Product, field: Field) => {
+  const isChanged = (p: AdminProduct, field: Field) => {
     const draft = drafts[p.id]?.[field];
     return draft !== undefined && Number(draft) !== (p[field] ?? 0);
   };
   const changed = products.filter(
-    (p) => isChanged(p, "retailPrice") || isChanged(p, "wholesalePrice")
+    (p) =>
+      isChanged(p, "retailPrice") ||
+      isChanged(p, "wholesalePrice") ||
+      isChanged(p, "cost")
   );
+
+  /** Cuánto se le suma al costo, con lo escrito hasta ahora. */
+  function markup(p: AdminProduct): number | null {
+    const [price, cost] = [value(p, "retailPrice"), value(p, "cost")];
+    return Number(price) > 0 && Number(cost) > 0
+      ? Math.round((Number(price) / Number(cost) - 1) * 100)
+      : null;
+  }
 
   function edit(id: string, field: Field, text: string) {
     setMessage(null);
@@ -64,6 +85,7 @@ export default function PriceEditor({ products }: { products: Product[] }) {
       for (const p of visible) {
         if (p.retailPrice <= 0) continue;
         next[p.id] = {
+          ...next[p.id],
           retailPrice: String(adjusted(p.retailPrice, amount, step)),
           ...(p.wholesalePrice && {
             wholesalePrice: String(adjusted(p.wholesalePrice, amount, step)),
@@ -77,7 +99,8 @@ export default function PriceEditor({ products }: { products: Product[] }) {
   async function save() {
     const wrong = changed.find(
       (p) =>
-        !(Number(value(p, "retailPrice")) > 0) ||
+        (isChanged(p, "retailPrice") &&
+          !(Number(value(p, "retailPrice")) > 0)) ||
         (p.wholesalePrice && !(Number(value(p, "wholesalePrice")) > 0))
     );
     if (wrong) {
@@ -90,15 +113,20 @@ export default function PriceEditor({ products }: { products: Product[] }) {
       await send("/api/admin/products/prices", "POST", {
         changes: changed.map((p) => ({
           id: p.id,
-          retailPrice: Number(value(p, "retailPrice")),
-          ...(p.wholesalePrice && {
+          ...(isChanged(p, "retailPrice") && {
+            retailPrice: Number(value(p, "retailPrice")),
+          }),
+          ...(isChanged(p, "wholesalePrice") && {
             wholesalePrice: Number(value(p, "wholesalePrice")),
+          }),
+          ...(isChanged(p, "cost") && {
+            cost: Number(value(p, "cost")) || null,
           }),
         })),
       });
       setMessage({
         ok: true,
-        text: `Listo: cambiaste ${countLabel(changed.length, "precio")}.`,
+        text: `Listo: cambiaste ${countLabel(changed.length, "producto")}.`,
       });
       setDrafts({});
       router.refresh();
@@ -198,16 +226,21 @@ export default function PriceEditor({ products }: { products: Product[] }) {
                 {p.onSale &&
                   p.originalPrice &&
                   ` · en oferta, antes ${formatCurrency(p.originalPrice)}`}
+                {markup(p) !== null && ` · le ganás ${markup(p)}%`}
               </p>
             </div>
-            <div className="flex gap-3">
-              {(["retailPrice", "wholesalePrice"] as const)
-                .filter((field) => field === "retailPrice" || p.wholesalePrice)
+            <div className="flex gap-2">
+              {(["retailPrice", "wholesalePrice", "cost"] as const)
+                .filter(
+                  (field) => field !== "wholesalePrice" || p.wholesalePrice
+                )
                 .map((field) => {
-                  const label =
-                    field === "retailPrice" ? "Precio" : "Mayorista";
+                  const label = fieldLabel[field];
                   return (
-                    <label key={field} className="text-xs text-brand-cream/60">
+                    <label
+                      key={field}
+                      className="min-w-0 flex-1 text-xs text-brand-cream/60 sm:flex-none"
+                    >
                       <span className="mb-1 block">{label}</span>
                       <input
                         type="number"
@@ -217,7 +250,7 @@ export default function PriceEditor({ products }: { products: Product[] }) {
                         value={value(p, field)}
                         onChange={(e) => edit(p.id, field, e.target.value)}
                         aria-label={`${label} de ${p.name}`}
-                        className={`${fieldClass} w-28 text-base ${
+                        className={`${fieldClass} w-full text-base sm:w-28 ${
                           isChanged(p, field) ? "border-brand-yellow" : ""
                         }`}
                       />
@@ -256,7 +289,7 @@ export default function PriceEditor({ products }: { products: Product[] }) {
           >
             {saving
               ? "Guardando..."
-              : `Guardar ${countLabel(changed.length, "precio")}`}
+              : `Guardar ${countLabel(changed.length, "producto")}`}
           </button>
           {changed.length > 0 && !saving && (
             <button

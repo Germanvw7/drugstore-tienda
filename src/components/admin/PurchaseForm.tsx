@@ -5,7 +5,7 @@ import { useState } from "react";
 import { StoreId } from "@/data/stores";
 import { formatQty } from "@/lib/quantity";
 import { matchesSearch } from "@/lib/search";
-import { StoreProduct } from "@/types";
+import { StoreProduct, Supplier } from "@/types";
 
 const inputClass =
   "w-full rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none";
@@ -19,7 +19,7 @@ export default function PurchaseForm({
   storeId,
 }: {
   products: StoreProduct[];
-  suppliers: string[];
+  suppliers: Supplier[];
   storeId: StoreId;
 }) {
   const router = useRouter();
@@ -31,7 +31,14 @@ export default function PurchaseForm({
   const [error, setError] = useState<string | null>(null);
 
   const chosen = new Set(lines.map((l) => l.product.id));
-  const low = products.filter(
+  const known = suppliers.find(
+    (s) => s.name.toLowerCase() === supplier.trim().toLowerCase()
+  );
+  const brings = products.filter(
+    (p) => known?.productIds.includes(p.id) && !chosen.has(p.id)
+  );
+  // Con un proveedor conocido, solo lo bajo que trae él.
+  const low = (brings.length > 0 ? brings : products).filter(
     (p) =>
       p.stock !== null &&
       p.minStock !== null &&
@@ -106,7 +113,7 @@ export default function PurchaseForm({
           />
           <datalist id="proveedores">
             {suppliers.map((s) => (
-              <option key={s} value={s} />
+              <option key={s.id} value={s.name} />
             ))}
           </datalist>
         </label>
@@ -159,6 +166,26 @@ export default function PurchaseForm({
               ))
             )}
           </ul>
+        )}
+        {brings.length > 0 && !search.trim() && (
+          <div className="mt-3">
+            <p className="text-sm text-brand-cream/70">
+              Lo que trae {known?.name}:
+            </p>
+            <ul className="scrollbar-thin mt-2 flex max-h-40 flex-wrap gap-2 overflow-y-auto">
+              {brings.map((p) => (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    onClick={() => add([p])}
+                    className="rounded-full border border-brand-yellow/30 px-3 py-1.5 text-sm text-brand-cream"
+                  >
+                    + {p.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         {low.length > 0 && (
           <button
