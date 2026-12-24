@@ -36,6 +36,7 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
     paymentStatus: "pending",
     status: "nuevo",
     refunds: [],
+    preparation: {},
     refundedAmount: 0,
     ...input,
   };
@@ -224,6 +225,8 @@ type RawOrderRow = {
   mpPaymentId: string | null;
   refundsJson: string;
   refundedAmount: number;
+  preparationJson: string;
+  preparedBy: string | null;
 };
 
 function rowToOrder(row: RawOrderRow): Order {
@@ -249,5 +252,7 @@ function rowToOrder(row: RawOrderRow): Order {
     mpPaymentId: row.mpPaymentId ?? undefined,
     refunds: JSON.parse(row.refundsJson),
     refundedAmount: row.refundedAmount,
+    preparation: JSON.parse(row.preparationJson),
+    preparedBy: row.preparedBy ?? undefined,
   };
 }

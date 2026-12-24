@@ -9,6 +9,18 @@ export function formatQty(value: number): string {
   );
 }
 
+/** Lee "10 cajas de 24" de la API; null si alguno de los dos no sirve. */
+export function parseBoxes(
+  value: unknown
+): { count: number; units: number } | null {
+  const boxes = value as { count?: unknown; units?: unknown } | null;
+  const count = parseQty(boxes?.count, "positive");
+  const units = parseQty(boxes?.units, "positive");
+  if (count === null || units === null || count * units > 1_000_000)
+    return null;
+  return { count, units };
+}
+
 /** Lee una cantidad que llega por la API; null si no es un número válido. */
 export function parseQty(
   value: unknown,

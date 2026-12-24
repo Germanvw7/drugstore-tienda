@@ -22,6 +22,7 @@ export default function AdminNav() {
     { href: "/admin/encargos", label: "Encargos" },
     { href: "/admin/productos", label: "Productos" },
     { href: "/admin/pedidos", label: "Pedidos" },
+    { href: "/admin/empleados", label: "Empleados" },
   ];
 
   return (
@@ -31,7 +32,7 @@ export default function AdminNav() {
           <span className="font-display font-extrabold text-brand-yellow">
             Panel · Drugstore
           </span>
-          <nav className="flex gap-4">
+          <nav className="flex flex-wrap gap-x-4 gap-y-2">
             {links.map((link) => (
               <Link
                 key={link.href}

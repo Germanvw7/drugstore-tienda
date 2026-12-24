@@ -45,13 +45,17 @@ export default function AdminOrderItemsCard({ order }: { order: Order }) {
   return (
     <div className="rounded-2xl border border-brand-yellow/15 bg-brand-black-soft p-5">
       <h2 className="font-display font-bold text-brand-cream">Detalle</h2>
+      {order.preparedBy && (
+        <p className="text-sm text-brand-cream/60">
+          Lo arma {order.preparedBy}
+        </p>
+      )}
 
       {canRefund && !order.mpPaymentId && (
         <p className="mt-2 rounded-lg bg-yellow-500/10 px-3 py-2 text-xs text-yellow-300 light:text-yellow-700">
           Todavía no tenemos el ID de pago de Mercado Pago de este pedido, así
-          que no se puede reintegrar automáticamente desde acá. Si falta
-          stock, hacé el reintegro manualmente desde tu cuenta de Mercado
-          Pago.
+          que no se puede reintegrar automáticamente desde acá. Si falta stock,
+          hacé el reintegro manualmente desde tu cuenta de Mercado Pago.
         </p>
       )}
 
@@ -72,6 +76,16 @@ export default function AdminOrderItemsCard({ order }: { order: Order }) {
               {item.pricingMode === "wholesale" && (
                 <span className="ml-1 text-xs text-brand-yellow">
                   (mayorista)
+                </span>
+              )}
+              {order.preparation[item.productId] === "listo" && (
+                <span className="ml-1 text-xs text-green-400 light:text-green-700">
+                  ✓ Puesto
+                </span>
+              )}
+              {order.preparation[item.productId] === "falta" && (
+                <span className="ml-1 rounded-full bg-brand-red px-2 py-0.5 text-xs font-semibold text-white">
+                  Falta
                 </span>
               )}
             </span>

@@ -3,7 +3,13 @@ import { db, transaction } from "@/lib/db";
 import { slugify } from "@/lib/slug";
 import { isStoreId, StoreId } from "@/data/stores";
 import { sectionOf } from "@/lib/sections";
-import { AdminProduct, Product, ProductInput, StoreProduct } from "@/types";
+import {
+  AdminProduct,
+  Product,
+  ProductInput,
+  StaffProduct,
+  StoreProduct,
+} from "@/types";
 
 type ProductRow = {
   id: string;
@@ -22,6 +28,7 @@ type ProductRow = {
   soldOutAt: string | null;
   alertName: string | null;
   photoVersion: string | null;
+  unitsPerBox: number | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -62,6 +69,7 @@ function rowToAdminProduct(row: ProductRow): AdminProduct {
   return {
     ...rowToProduct(row),
     section: sectionOf(row.category),
+    unitsPerBox: row.unitsPerBox ?? undefined,
     alertName: row.alertName ?? undefined,
   };
 }
@@ -98,6 +106,13 @@ export async function listOnSaleProducts(): Promise<Product[]> {
     `${SELECT_PRODUCTS} WHERE active = 1 AND onSale = 1 ORDER BY createdAt DESC`
   )) as ProductRow[];
   return rows.map(rowToProduct);
+}
+
+/** Para que un empleado elija qué llegó: sin precios ni cantidades. */
+export async function listStaffProducts(): Promise<StaffProduct[]> {
+  return db.all<StaffProduct>(
+    `SELECT id, name, unit, unitsPerBox FROM products ORDER BY name COLLATE NOCASE`
+  );
 }
 
 /** Con las cantidades de un local: solo para el panel. */

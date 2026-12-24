@@ -33,6 +33,7 @@ export type StockSection = "mercaderia" | "descartables";
 /** Datos internos del panel: no se mandan a la tienda pública. */
 export type AdminProduct = Product & {
   section: StockSection;
+  unitsPerBox?: number; // de la última carga por caja
   alertName?: string; // en plural, para el aviso: "cajas de pizza"
 };
 
@@ -60,7 +61,8 @@ export type StockMovement = {
   delta: number;
   stockAfter: number;
   note?: string;
-  refId?: string; // id de la venta, el pedido o el encargo
+  refId?: string; // id de la venta, el pedido, el encargo o la carga
+  staffName?: string; // empleado que lo cargó
 };
 
 export type StockAlert = {
@@ -152,6 +154,9 @@ export type OrderRefund = {
 
 export type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
 
+/** Marca de quien arma el pedido sobre cada producto. */
+export type PreparationMark = "listo" | "falta";
+
 export type Order = {
   id: string;
   storeId?: StoreId; // los pedidos viejos no lo tienen
@@ -174,6 +179,8 @@ export type Order = {
   mpPaymentId?: string;
   refunds: OrderRefund[];
   refundedAmount: number;
+  preparation: Record<string, PreparationMark>; // por productId
+  preparedBy?: string; // empleado que lo armó
 };
 
 export type PurchaseItem = {
@@ -193,4 +200,48 @@ export type Purchase = {
   status: "pendiente" | "recibido" | "cancelado";
   closedAt?: string;
   items: PurchaseItem[];
+};
+
+export type Staff = { id: string; name: string; storeId: StoreId };
+
+/** Lo que ve un empleado de un pedido: sin precios de cada producto. */
+export type StaffOrder = Pick<
+  Order,
+  | "id"
+  | "createdAt"
+  | "status"
+  | "customerName"
+  | "customerPhone"
+  | "deliveryMethod"
+  | "address"
+  | "notes"
+  | "substitutionPolicy"
+  | "paymentMethod"
+  | "paymentStatus"
+  | "preparedBy"
+> & {
+  total: number; // lo que hay que cobrar si no está pago
+  items: {
+    productId: string;
+    name: string;
+    quantity: number;
+    mark?: PreparationMark;
+  }[];
+};
+
+/** Producto para cargar mercadería: sin precios ni cantidades. */
+export type StaffProduct = {
+  id: string;
+  name: string;
+  unit: string;
+  unitsPerBox: number | null;
+};
+
+/** Una carga hecha por un empleado. */
+export type StaffLoad = {
+  id: number;
+  name: string;
+  quantity: number;
+  note: string | null;
+  createdAt: string;
 };

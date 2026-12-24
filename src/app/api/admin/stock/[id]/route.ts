@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isStoreId } from "@/data/stores";
 import { getAdminProduct } from "@/lib/products";
-import { parseQty } from "@/lib/quantity";
+import { parseBoxes, parseQty } from "@/lib/quantity";
 import { addIncoming, setCount, setStockAlert, StockError } from "@/lib/stock";
 
 type Context = { params: Promise<{ id: string }> };
@@ -27,10 +27,12 @@ export async function POST(req: NextRequest, { params }: Context) {
 
   try {
     if (body?.type === "ingreso") {
-      const quantity = parseQty(body.quantity, "positive");
-      if (quantity === null)
+      const amount = body.boxes
+        ? parseBoxes(body.boxes)
+        : parseQty(body.quantity, "positive");
+      if (amount === null)
         return badRequest("Ingresá una cantidad mayor a cero.");
-      await addIncoming(id, storeId, quantity, note);
+      await addIncoming(id, storeId, amount, { note });
     } else if (body?.type === "conteo") {
       const quantity = parseQty(body.quantity, "zero");
       if (quantity === null)

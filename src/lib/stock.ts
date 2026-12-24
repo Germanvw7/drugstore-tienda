@@ -2,7 +2,12 @@ import { db, transaction } from "@/lib/db";
 import { StoreId } from "@/data/stores";
 import { formatQty, roundQty } from "@/lib/quantity";
 import { sectionOf } from "@/lib/sections";
-import { StockAlert, StockMovement, StockMovementType } from "@/types";
+import {
+  StaffLoad,
+  StockAlert,
+  StockMovement,
+  StockMovementType,
+} from "@/types";
 
 /** Error con un mensaje pensado para mostrarle a la persona. */
 export class StockError extends Error {}
@@ -39,7 +44,7 @@ async function applyMovement(
   type: StockMovementType,
   previous: number,
   next: number,
-  extra: { note?: string; refId?: string } = {}
+  extra: { note?: string; refId?: string; staffName?: string } = {}
 ) {
   await db.run(
     `INSERT INTO product_stock (productId, storeId, stock) VALUES (?, ?, ?)
@@ -48,8 +53,8 @@ async function applyMovement(
   );
   await db.run(
     `INSERT INTO stock_movements
-       (productId, storeId, createdAt, type, delta, stockAfter, note, refId)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+       (productId, storeId, createdAt, type, delta, stockAfter, note, refId, staffName)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       productId,
       storeId,
@@ -59,6 +64,7 @@ async function applyMovement(
       next,
       extra.note ?? null,
       extra.refId ?? null,
+      extra.staffName ?? null,
     ]
   );
 }
@@ -148,19 +154,52 @@ export async function restoreStock(
   }
 }
 
+/** Cuántas cajas llegaron y cuántas unidades trae cada una. */
+export type Boxes = { count: number; units: number };
+
+/**
+ * Suma mercadería que llegó, en unidades o por caja. Con `refId`, repetir el
+ * mismo envío no suma de nuevo.
+ */
 export async function addIncoming(
   productId: string,
   storeId: StoreId,
-  quantity: number,
-  note?: string
+  amount: number | Boxes,
+  extra: { note?: string; refId?: string; staffName?: string } = {}
 ) {
   await transaction(async () => {
     const row = await getStockRow(productId, storeId);
     if (!row) throw new StockError("Producto no encontrado.");
     if (row.stock === null) {
       throw new StockError(
-        "Este producto está sin contar. Hacé primero un conteo y después cargá los ingresos."
+        extra.staffName
+          ? "Este producto todavía no se contó en tu local. Avisale al dueño para que lo cuente primero."
+          : "Este producto está sin contar. Hacé primero un conteo y después cargá los ingresos."
       );
+    }
+    if (
+      extra.refId &&
+      (await db.get(`SELECT 1 FROM stock_movements WHERE refId = ?`, [
+        extra.refId,
+      ]))
+    ) {
+      return;
+    }
+
+    let quantity: number;
+    let note = extra.note;
+    if (typeof amount === "number") {
+      quantity = amount;
+    } else {
+      quantity = roundQty(amount.count * amount.units);
+      const detail = `${formatQty(amount.count)} ${
+        amount.count === 1 ? "caja" : "cajas"
+      } de ${formatQty(amount.units)}`;
+      note = note ? `${detail}. ${note}` : detail;
+      await db.run(`UPDATE products SET unitsPerBox = ? WHERE id = ?`, [
+        amount.units,
+        productId,
+      ]);
     }
     await applyMovement(
       productId,
@@ -168,11 +207,23 @@ export async function addIncoming(
       "ingreso",
       row.stock,
       roundQty(row.stock + quantity),
-      {
-        note,
-      }
+      { ...extra, note }
     );
   });
+}
+
+/** Lo último que cargó un empleado en su local, para que pueda revisarlo. */
+export async function listStaffLoads(
+  staffName: string,
+  storeId: StoreId
+): Promise<StaffLoad[]> {
+  return db.all<StaffLoad>(
+    `SELECT m.id, p.name, m.delta AS quantity, m.note, m.createdAt
+       FROM stock_movements m JOIN products p ON p.id = m.productId
+       WHERE m.staffName = ? AND m.storeId = ? AND m.type = 'ingreso'
+       ORDER BY m.id DESC LIMIT 15`,
+    [staffName, storeId]
+  );
 }
 
 /** Fija la cantidad que se contó en el local, haya o no un conteo anterior. */
@@ -251,14 +302,16 @@ export async function listMovements(
     `SELECT * FROM stock_movements WHERE productId = ? AND storeId = ?
        ORDER BY id DESC LIMIT ?`,
     [productId, storeId, limit]
-  )) as (Omit<StockMovement, "note" | "refId"> & {
+  )) as (Omit<StockMovement, "note" | "refId" | "staffName"> & {
     note: string | null;
     refId: string | null;
+    staffName: string | null;
   })[];
   return rows.map((r) => ({
     ...r,
     note: r.note ?? undefined,
     refId: r.refId ?? undefined,
+    staffName: r.staffName ?? undefined,
   }));
 }
 

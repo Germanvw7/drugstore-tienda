@@ -112,6 +112,11 @@ export default async function StockHistoryPage({
                           </Link>
                         </>
                       )}
+                    {m.staffName && (
+                      <p className="text-xs text-brand-cream/60">
+                        Lo cargó {m.staffName}
+                      </p>
+                    )}
                     {m.note && (
                       <p className="text-xs text-brand-cream/60">{m.note}</p>
                     )}

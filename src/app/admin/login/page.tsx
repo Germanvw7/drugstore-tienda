@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -70,6 +71,12 @@ function LoginForm() {
         >
           {submitting ? "Ingresando..." : "Ingresar"}
         </button>
+        <Link
+          href="/equipo/entrar"
+          className="mt-4 block text-center text-sm text-brand-cream/70 underline"
+        >
+          Soy empleado
+        </Link>
       </form>
     </div>
   );

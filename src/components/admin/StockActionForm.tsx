@@ -2,6 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import AmountFields, {
+  amountBody,
+  amountTotal,
+  emptyAmount,
+} from "@/components/AmountFields";
 import { StoreId } from "@/data/stores";
 import { formatQty, roundQty } from "@/lib/quantity";
 import { notifyStockChanged } from "@/lib/stock-events";
@@ -30,13 +35,19 @@ export default function StockActionForm({
       ? String(product.minStock)
       : ""
   );
+  const [amount, setAmount] = useState(() => emptyAmount(product.unitsPerBox));
   const [text, setText] = useState(
     action === "minimo" ? (product.alertName ?? "") : ""
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const value = quantity === "" ? null : Number(quantity);
+  const value =
+    action === "ingreso"
+      ? amountTotal(amount)
+      : quantity === ""
+        ? null
+        : Number(quantity);
 
   let preview: string | null = null;
   if (action === "minimo") {
@@ -71,7 +82,14 @@ export default function StockActionForm({
         body: JSON.stringify(
           action === "minimo"
             ? { storeId, minStock: value, alertName: text }
-            : { storeId, type: action, quantity: value, note: text }
+            : {
+                storeId,
+                type: action,
+                note: text,
+                ...(action === "ingreso"
+                  ? amountBody(amount)
+                  : { quantity: value }),
+              }
         ),
       });
       if (!res.ok) {
@@ -87,32 +105,35 @@ export default function StockActionForm({
     }
   }
 
-  const quantityLabel = {
+  const quantityLabel: Partial<Record<StockAction, string>> = {
     conteo: "¿Cuántos hay?",
-    ingreso: "¿Cuántos entraron?",
     minimo: "Avisar cuando haya menos de",
-  }[action];
+  };
 
   return (
     <form
       onSubmit={handleSubmit}
       className="mt-3 rounded-xl border border-brand-yellow/15 bg-brand-black-soft p-4"
     >
-      <div className="grid gap-3 sm:grid-cols-[200px_1fr_auto] sm:items-end">
-        <label>
-          <span className={labelClass}>{quantityLabel}</span>
-          <input
-            autoFocus
-            required={action !== "minimo"}
-            type="number"
-            inputMode="decimal"
-            min={action === "conteo" ? 0 : 0.001}
-            step="any"
-            value={quantity}
-            onChange={(e) => setQuantity(e.target.value)}
-            className={inputClass}
-          />
-        </label>
+      <div className="grid gap-3 sm:grid-cols-[minmax(200px,300px)_1fr_auto] sm:items-end">
+        {action === "ingreso" ? (
+          <AmountFields value={amount} onChange={setAmount} />
+        ) : (
+          <label>
+            <span className={labelClass}>{quantityLabel[action]}</span>
+            <input
+              autoFocus
+              required={action !== "minimo"}
+              type="number"
+              inputMode="decimal"
+              min={action === "conteo" ? 0 : 0.001}
+              step="any"
+              value={quantity}
+              onChange={(e) => setQuantity(e.target.value)}
+              className={inputClass}
+            />
+          </label>
+        )}
         <label>
           <span className={labelClass}>
             {action === "minimo" ? "Nombre en el aviso (en plural)" : "Nota"}

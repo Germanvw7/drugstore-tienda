@@ -47,6 +47,20 @@ Encargos se manejan por local, con un selector arriba. Desde ahí podés:
   pago al cliente a través de la API de Mercado Pago, sin tocar el resto
   del pedido. Ver la sección de reintegros más abajo para los requisitos.
 
+## Acceso para empleados
+
+En `/admin/empleados` se crea cada empleado con su nombre, su local y una
+clave. Entra por `/equipo` y solo puede:
+
+- **Armar los pedidos de su local**: tilda lo que va poniendo, marca lo que
+  falta, y pasa el pedido a listo y a entregado. No puede cancelar ni
+  reintegrar.
+- **Cargar la mercadería que llega**, por unidad o por caja. El historial de
+  stock guarda quién hizo cada carga.
+
+No ve cantidades de stock, ventas, encargos ni precios de cada producto.
+Quitarle el acceso o cambiarle la clave cierra sus sesiones abiertas.
+
 ## Menú de categorías y Ofertas
 
 En el header de la tienda (desktop), el botón **"Categorías"** abre un menú

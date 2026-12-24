@@ -1,0 +1,51 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import AutoRefresh from "@/components/equipo/AutoRefresh";
+import OrderChecklist from "@/components/equipo/OrderChecklist";
+import PaymentNotice from "@/components/equipo/PaymentNotice";
+import { formatDateTime } from "@/lib/business-day";
+import { deliveryLabel } from "@/lib/order-labels";
+import { getStaffOrder } from "@/lib/preparation";
+import { requireStaff } from "@/lib/staff";
+
+export default async function StaffOrderPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const staff = await requireStaff();
+  const order = await getStaffOrder((await params).id, staff.storeId);
+  if (!order) notFound();
+
+  return (
+    <>
+      <AutoRefresh />
+      <Link href="/equipo/pedidos" className="text-sm text-brand-cream/60">
+        ← Volver a pedidos
+      </Link>
+      <h1 className="mt-2 font-display text-2xl font-extrabold text-brand-cream">
+        {order.customerName}
+      </h1>
+      <p className="text-sm text-brand-cream/60">
+        Pedido #{order.id} · {formatDateTime(order.createdAt)}
+        {order.preparedBy && ` · Lo arma ${order.preparedBy}`}
+      </p>
+      <div className="mt-3 rounded-2xl border border-brand-yellow/15 bg-brand-black-soft p-4 text-sm">
+        <PaymentNotice order={order} />
+        <p className="mt-1 text-brand-cream/80">
+          {deliveryLabel[order.deliveryMethod]}
+          {order.address && `: ${order.address}`}
+        </p>
+        <p className="mt-1 text-brand-cream/80">
+          Teléfono: {order.customerPhone}
+        </p>
+        {order.notes && (
+          <p className="mt-2 rounded-lg bg-brand-yellow/10 px-3 py-2 text-brand-cream">
+            Nota del cliente: {order.notes}
+          </p>
+        )}
+      </div>
+      <OrderChecklist order={order} />
+    </>
+  );
+}
