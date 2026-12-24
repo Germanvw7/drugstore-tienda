@@ -5,6 +5,8 @@ import { Product } from "@/types";
 import { formatCurrency } from "@/lib/price";
 import { stores } from "@/data/stores";
 import { isSoldOut, useShop } from "@/lib/shop-store";
+import { useHydrated } from "@/lib/use-hydrated";
+import { useQuantityLimit } from "@/lib/use-quantity-limit";
 import { useCartStore } from "@/lib/cart-store";
 import ProductImage from "@/components/ProductImage";
 import QuantityStepper from "@/components/QuantityStepper";
@@ -14,6 +16,18 @@ export default function ProductCard({ product }: { product: Product }) {
   const [quantity, setQuantity] = useState(1);
   const addItem = useCartStore((s) => s.addItem);
   const { storeId } = useShop();
+  const inCart = useCartStore(
+    (s) => s.items.find((i) => i.productId === product.id)?.quantity ?? 0
+  );
+  const hydrated = useHydrated();
+  const [adding, setAdding] = useState(false);
+  const { max, change, check } = useQuantityLimit({
+    productId: product.id,
+    storeId,
+    quantity,
+    onChange: setQuantity,
+    inCart,
+  });
   const soldOut = isSoldOut(product, storeId, stores.length);
   const category = categories.find((c) => c.slug === product.category);
 
@@ -30,6 +44,18 @@ export default function ProductCard({ product }: { product: Product }) {
   const discountPercent = showDiscount
     ? Math.round((1 - product.retailPrice / product.originalPrice!) * 100)
     : 0;
+
+  async function handleAdd() {
+    setAdding(true);
+    const total = await check(inCart + quantity);
+    setAdding(false);
+    if (total < inCart + quantity) {
+      setQuantity(Math.max(1, total - inCart));
+      return;
+    }
+    addItem(product, quantity);
+    setQuantity(1);
+  }
 
   return (
     <div className="relative flex flex-col overflow-hidden rounded-2xl border border-brand-yellow/15 bg-brand-black-soft transition-shadow hover:border-brand-yellow/40 hover:shadow-[0_0_0_1px_var(--color-brand-yellow)]">
@@ -93,19 +119,25 @@ export default function ProductCard({ product }: { product: Product }) {
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <QuantityStepper
                 quantity={quantity}
-                onChange={setQuantity}
+                onChange={change}
+                max={max}
                 size="sm"
               />
               <button
-                onClick={() => {
-                  addItem(product, quantity);
-                  setQuantity(1);
-                }}
-                className="rounded-full bg-brand-red px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-red-dark"
+                onClick={handleAdd}
+                disabled={adding || max === 0}
+                className="disabled:opacity-50 rounded-full bg-brand-red px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-red-dark"
               >
                 Agregar
               </button>
             </div>
+          )}
+          {!soldOut && max !== null && quantity >= max && (
+            <p role="status" className="text-xs text-brand-yellow">
+              {max === 0 && hydrated && inCart > 0
+                ? "Ya tenés en el carrito todas las que hay."
+                : "No hay más unidades disponibles."}
+            </p>
           )}
         </div>
       </div>

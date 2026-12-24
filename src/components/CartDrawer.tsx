@@ -3,16 +3,14 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { useCartStore } from "@/lib/cart-store";
-import { formatCurrency, unitPriceFor, isWholesale } from "@/lib/price";
-import QuantityStepper from "@/components/QuantityStepper";
+import { formatCurrency } from "@/lib/price";
+import CartLine from "@/components/CartLine";
 import { useHydrated } from "@/lib/use-hydrated";
 
 export default function CartDrawer() {
   const isOpen = useCartStore((s) => s.isOpen);
   const close = useCartStore((s) => s.close);
   const items = useCartStore((s) => s.items);
-  const setQuantity = useCartStore((s) => s.setQuantity);
-  const removeItem = useCartStore((s) => s.removeItem);
   const subtotal = useCartStore((s) => s.subtotal());
   const mounted = useHydrated();
 
@@ -56,42 +54,9 @@ export default function CartDrawer() {
             </p>
           ) : (
             <ul className="flex flex-col gap-4">
-              {items.map((item) => {
-                const wholesale = isWholesale(item);
-                return (
-                  <li
-                    key={item.productId}
-                    className="flex gap-3 border-b border-brand-yellow/10 pb-4"
-                  >
-                    <div className="flex-1">
-                      <p className="font-semibold text-brand-cream">
-                        {item.name}
-                      </p>
-                      <p className="text-xs text-brand-cream/50">
-                        {formatCurrency(unitPriceFor(item))} / {item.unit}
-                        {wholesale && (
-                          <span className="ml-1 text-brand-yellow">
-                            (precio mayorista)
-                          </span>
-                        )}
-                      </p>
-                      <div className="mt-2 flex items-center justify-between">
-                        <QuantityStepper
-                          quantity={item.quantity}
-                          onChange={(q) => setQuantity(item.productId, q)}
-                          size="sm"
-                        />
-                        <button
-                          onClick={() => removeItem(item.productId)}
-                          className="text-xs text-brand-red hover:underline"
-                        >
-                          Quitar
-                        </button>
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
+              {items.map((item) => (
+                <CartLine key={item.productId} item={item} />
+              ))}
             </ul>
           )}
         </div>

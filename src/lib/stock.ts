@@ -1,5 +1,5 @@
 import { db, transaction } from "@/lib/db";
-import { StoreId } from "@/data/stores";
+import { StoreId, stores } from "@/data/stores";
 import { formatQty, roundQty } from "@/lib/quantity";
 import { sectionOf } from "@/lib/sections";
 import {
@@ -152,6 +152,30 @@ export async function restoreStock(
       }
     );
   }
+}
+
+/**
+ * Si un cliente puede pedir esa cantidad. "Sin contar" no pone límite. Sin
+ * local elegido, alcanza con que se pueda en alguno.
+ */
+export async function hasStock(
+  productId: string,
+  storeId: StoreId | null,
+  quantity: number
+): Promise<boolean> {
+  const active = await db.get(
+    `SELECT 1 FROM products WHERE id = ? AND active = 1`,
+    [productId]
+  );
+  if (!active) return false;
+  const rows = await db.all<{ storeId: string; stock: number | null }>(
+    `SELECT storeId, stock FROM product_stock WHERE productId = ?`,
+    [productId]
+  );
+  const stock = new Map(rows.map((r) => [r.storeId, r.stock ?? Infinity]));
+  return stores
+    .filter((s) => storeId === null || s.id === storeId)
+    .some((s) => (stock.get(s.id) ?? Infinity) >= quantity);
 }
 
 /** Cuántas cajas llegaron y cuántas unidades trae cada una. */

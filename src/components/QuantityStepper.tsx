@@ -4,11 +4,13 @@ export default function QuantityStepper({
   quantity,
   onChange,
   min = 1,
+  max = null,
   size = "md",
 }: {
   quantity: number;
   onChange: (next: number) => void;
   min?: number;
+  max?: number | null; // null = sin tope
   size?: "sm" | "md";
 }) {
   const dim =
@@ -30,7 +32,8 @@ export default function QuantityStepper({
       <button
         type="button"
         onClick={() => onChange(quantity + 1)}
-        className={`${dim} flex items-center justify-center rounded-full bg-brand-black-soft text-brand-yellow font-bold hover:bg-brand-yellow/20`}
+        disabled={max !== null && quantity >= max}
+        className={`${dim} flex items-center justify-center rounded-full bg-brand-black-soft text-brand-yellow font-bold hover:bg-brand-yellow/20 disabled:opacity-30`}
         aria-label="Sumar"
       >
         +
