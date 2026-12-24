@@ -6,6 +6,7 @@ import CartDrawer from "@/components/CartDrawer";
 import WhatsAppFloatButton from "@/components/WhatsAppFloatButton";
 import CartSync from "@/components/CartSync";
 import { releaseUnpaidOrders } from "@/lib/payments";
+import { getPopular } from "@/lib/popular";
 import { listActiveProducts } from "@/lib/products";
 
 // El menú sale de la base: sin esto, las páginas que Next genera en el build
@@ -18,7 +19,10 @@ export default async function StoreLayout({
   children: ReactNode;
 }) {
   after(releaseUnpaidOrders);
-  const products = await listActiveProducts();
+  const [products, { companions }] = await Promise.all([
+    listActiveProducts(),
+    getPopular(),
+  ]);
 
   return (
     <>
@@ -26,7 +30,7 @@ export default async function StoreLayout({
       <main className="flex-1">{children}</main>
       <Footer />
       <CartSync products={products} />
-      <CartDrawer />
+      <CartDrawer products={products} companions={companions} />
       <WhatsAppFloatButton />
     </>
   );

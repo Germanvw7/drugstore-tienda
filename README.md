@@ -82,6 +82,12 @@ Los productos marcados como **oferta** desde `/admin/productos` aparecen:
 - Con un cartel de "-X% OFF" y el precio anterior tachado en la tarjeta del
   producto, si cargaste un precio anterior.
 
+**"Lo más vendido"** aparece solo en el Inicio cuando hay al menos 4 productos
+con 3 ventas o más en el último mes, contando mostrador y página. El carrito
+ofrece **"¿Le sumás algo?"** con lo que otros llevaron junto; hasta que haya
+ventas suficientes usa categorías que suelen ir juntas. Nunca ofrece alcohol.
+Ambos se recalculan cada 10 minutos.
+
 El link "🔥 Ofertas" está siempre visible en el header (en rojo) y en el
 menú de categorías, tanto en desktop como en mobile.
 

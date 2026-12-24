@@ -2,10 +2,14 @@ import Link from "next/link";
 import { CardIcon, DeliveryIcon, ShopIcon } from "@/components/icons";
 import BuyAgain from "@/components/BuyAgain";
 import ProductCard from "@/components/ProductCard";
+import { getPopular } from "@/lib/popular";
 import { listActiveProducts, listOnSaleProducts } from "@/lib/products";
 import { categories } from "@/data/categories";
 import { stores } from "@/data/stores";
 import { storeInfo } from "@/data/store-info";
+
+// Con menos productos que estos, la sección se ve vacía y no se muestra.
+const MIN_BEST_SELLERS = 4;
 
 // Lee la base en cada request: sin esto, Next serviría esta página
 // pre-generada en el build y no vería productos u ofertas nuevas hasta el
@@ -14,6 +18,11 @@ export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const products = await listActiveProducts();
+  const { bestSellers } = await getPopular();
+  const best = bestSellers
+    .flatMap((id) => products.find((p) => p.id === id) ?? [])
+    .filter((p) => p.soldOutAt.length < stores.length)
+    .slice(0, 6);
   const featured = products.filter((p) => p.featured).slice(0, 6);
   const onSale = (await listOnSaleProducts()).slice(0, 6);
 
@@ -84,6 +93,19 @@ export default async function Home() {
           </div>
           <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4">
             {onSale.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {best.length >= MIN_BEST_SELLERS && (
+        <section className="mx-auto w-full max-w-6xl px-4 py-6 md:py-9">
+          <h2 className="font-display text-2xl font-bold text-brand-cream">
+            Lo más vendido
+          </h2>
+          <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4">
+            {best.map((p) => (
               <ProductCard key={p.id} product={p} />
             ))}
           </div>

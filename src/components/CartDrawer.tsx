@@ -5,9 +5,17 @@ import Link from "next/link";
 import { useCartStore } from "@/lib/cart-store";
 import { formatCurrency } from "@/lib/price";
 import CartLine from "@/components/CartLine";
+import CartSuggestions from "@/components/CartSuggestions";
+import { Product } from "@/types";
 import { useHydrated } from "@/lib/use-hydrated";
 
-export default function CartDrawer() {
+export default function CartDrawer({
+  products,
+  companions,
+}: {
+  products: Product[];
+  companions: Record<string, string[]>;
+}) {
   const isOpen = useCartStore((s) => s.isOpen);
   const close = useCartStore((s) => s.close);
   const items = useCartStore((s) => s.items);
@@ -62,11 +70,14 @@ export default function CartDrawer() {
               Todavía no agregaste productos.
             </p>
           ) : (
-            <ul className="flex flex-col gap-4">
-              {items.map((item) => (
-                <CartLine key={item.productId} item={item} />
-              ))}
-            </ul>
+            <>
+              <ul className="flex flex-col gap-4">
+                {items.map((item) => (
+                  <CartLine key={item.productId} item={item} />
+                ))}
+              </ul>
+              <CartSuggestions products={products} companions={companions} />
+            </>
           )}
         </div>
 
