@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import QuantityStepper from "@/components/QuantityStepper";
 import { useCartStore } from "@/lib/cart-store";
-import { formatCurrency, isWholesale, unitPriceFor } from "@/lib/price";
+import { formatCurrency, priceLine, promoLabel } from "@/lib/price";
 import { useShop } from "@/lib/shop-store";
 import { useQuantityLimit } from "@/lib/use-quantity-limit";
 import { CartItem } from "@/types";
@@ -19,6 +19,12 @@ export default function CartLine({ item }: { item: CartItem }) {
     onChange: (q) => setQuantity(item.productId, q),
   });
 
+  const { unitPrice, total, mode } = priceLine(item);
+  const saved = item.unitPriceRetail * item.quantity - total;
+  const nextIsFree =
+    typeof item.promo === "string" &&
+    priceLine({ ...item, quantity: item.quantity + 1 }).total <= total;
+
   // Al abrir el carrito o cambiar de local puede no alcanzar lo elegido.
   const { quantity } = item;
   useEffect(() => {
@@ -31,11 +37,21 @@ export default function CartLine({ item }: { item: CartItem }) {
     <li className="border-b border-brand-yellow/10 pb-4">
       <p className="font-semibold text-brand-cream">{item.name}</p>
       <p className="text-xs text-brand-cream/50">
-        {formatCurrency(unitPriceFor(item))} / {item.unit}
-        {isWholesale(item) && (
+        {formatCurrency(unitPrice)} / {item.unit}
+        {mode === "wholesale" && (
           <span className="ml-1 text-brand-yellow">(precio mayorista)</span>
         )}
       </p>
+      {mode === "promo" && item.promo && (
+        <p className="text-xs font-semibold text-brand-red">
+          {promoLabel(item.promo)}: ahorrás {formatCurrency(saved)}
+        </p>
+      )}
+      {nextIsFree && max === null && (
+        <p className="text-xs font-semibold text-brand-yellow">
+          Sumá 1 más: con el {item.promo} te sale gratis.
+        </p>
+      )}
       <div className="mt-2 flex items-center justify-between">
         <QuantityStepper
           quantity={quantity}

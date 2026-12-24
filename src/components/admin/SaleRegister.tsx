@@ -4,7 +4,13 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { nanoid } from "nanoid";
 import { StoreId } from "@/data/stores";
-import { formatCurrency, isWholesale, unitPriceFor } from "@/lib/price";
+import {
+  formatCurrency,
+  pricedProduct,
+  priceLine,
+  pricingNote,
+  promoLabel,
+} from "@/lib/price";
 import { formatQty, roundQty } from "@/lib/quantity";
 import { sectionLabel, sections } from "@/lib/sections";
 import { notifyStockChanged } from "@/lib/stock-events";
@@ -14,23 +20,18 @@ import { StoreProduct, StockSection } from "@/types";
 // La cantidad es texto mientras se escribe, para poder borrar y tipear "0,5".
 type Line = { product: StoreProduct; quantity: string };
 
-function priceLine({ product, quantity }: Line) {
+function readLine({ product, quantity }: Line) {
   const qty = Number(quantity.replace(",", "."));
   const valid = Number.isFinite(qty) && roundQty(qty) > 0;
-  const priced = {
-    quantity: valid ? roundQty(qty) : 0,
-    unitPriceRetail: product.retailPrice,
-    unitPriceWholesale: product.wholesalePrice,
-    wholesaleMinQty: product.wholesaleMinQty,
-  };
-  const unitPrice = unitPriceFor(priced);
+  const rounded = valid ? roundQty(qty) : 0;
+  const price = priceLine(pricedProduct(product, rounded));
   return {
     valid,
-    quantity: priced.quantity,
-    unitPrice,
-    wholesale: isWholesale(priced),
-    total: Math.round(unitPrice * priced.quantity * 100) / 100,
-    short: product.stock !== null && priced.quantity > product.stock,
+    quantity: rounded,
+    unitPrice: price.unitPrice,
+    note: pricingNote({ pricingMode: price.mode, promo: product.promo }),
+    total: price.total,
+    short: product.stock !== null && rounded > product.stock,
   };
 }
 
@@ -86,6 +87,7 @@ function ProductPicker({
                     {p.stock === null
                       ? "Sin contar"
                       : `Stock: ${formatQty(p.stock)}`}
+                    {p.promo && ` · ${promoLabel(p.promo)}`}
                   </span>
                 </span>
                 <span className="shrink-0 text-sm font-semibold text-brand-yellow">
@@ -120,7 +122,7 @@ export default function SaleRegister({
   const priced = lines.map((line) => ({
     product: line.product,
     typed: line.quantity,
-    ...priceLine(line),
+    ...readLine(line),
   }));
   const total = priced.reduce((sum, l) => sum + l.total, 0);
   const canSave = lines.length > 0 && priced.every((l) => l.valid) && !saving;
@@ -132,7 +134,7 @@ export default function SaleRegister({
       if (!existing) return [...current, { product, quantity: "1" }];
       return current.map((l) =>
         l === existing
-          ? { ...l, quantity: String(roundQty(priceLine(l).quantity + 1)) }
+          ? { ...l, quantity: String(roundQty(readLine(l).quantity + 1)) }
           : l
       );
     });
@@ -257,9 +259,9 @@ export default function SaleRegister({
                         />
                         <span className="flex-1 text-xs text-brand-cream/70">
                           × {formatCurrency(l.unitPrice)}
-                          {l.wholesale && (
+                          {l.note && (
                             <span className="ml-1 font-semibold text-brand-yellow">
-                              mayorista
+                              {l.note}
                             </span>
                           )}
                         </span>

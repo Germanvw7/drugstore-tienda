@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Product } from "@/types";
 import QuickPhotoButton from "@/components/admin/QuickPhotoButton";
 import QuickPriceForm from "@/components/admin/QuickPriceForm";
-import { formatCurrency } from "@/lib/price";
+import { formatCurrency, promoLabel } from "@/lib/price";
 import { categories } from "@/data/categories";
 
 export default function AdminProductsTable({
@@ -109,6 +109,11 @@ export default function AdminProductsTable({
                           {p.featured && (
                             <span className="text-xs text-brand-yellow">
                               Destacado
+                            </span>
+                          )}
+                          {p.promo && (
+                            <span className="text-xs font-bold text-brand-red">
+                              {promoLabel(p.promo)}
                             </span>
                           )}
                           {p.onSale && (

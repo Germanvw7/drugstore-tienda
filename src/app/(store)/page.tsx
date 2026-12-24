@@ -3,7 +3,8 @@ import { CardIcon, DeliveryIcon, ShopIcon } from "@/components/icons";
 import BuyAgain from "@/components/BuyAgain";
 import ProductCard from "@/components/ProductCard";
 import { getPopular } from "@/lib/popular";
-import { listActiveProducts, listOnSaleProducts } from "@/lib/products";
+import { isOnOffer } from "@/lib/price";
+import { listActiveProducts } from "@/lib/products";
 import { categories } from "@/data/categories";
 import { stores } from "@/data/stores";
 import { storeInfo } from "@/data/store-info";
@@ -24,7 +25,7 @@ export default async function Home() {
     .filter((p) => p.soldOutAt.length < stores.length)
     .slice(0, 6);
   const featured = products.filter((p) => p.featured).slice(0, 6);
-  const onSale = (await listOnSaleProducts()).slice(0, 6);
+  const onSale = products.filter(isOnOffer).slice(0, 6);
 
   return (
     <div className="flex flex-col">

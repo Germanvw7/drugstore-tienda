@@ -4,7 +4,12 @@ import OrderTracking from "@/components/OrderTracking";
 import { notFound } from "next/navigation";
 import { getOrder } from "@/lib/orders";
 import { syncPayment } from "@/lib/payments";
-import { cashSummary, formatCurrency, netTotal } from "@/lib/price";
+import {
+  cashSummary,
+  formatCurrency,
+  pricingNote,
+  netTotal,
+} from "@/lib/price";
 import { storeAddress } from "@/data/stores";
 import { storeInfo } from "@/data/store-info";
 import { substitutionPolicyLabel } from "@/lib/order-labels";
@@ -122,9 +127,9 @@ export default async function OrderPage({
                   }
                 >
                   {item.quantity}× {item.name}
-                  {item.pricingMode === "wholesale" && (
+                  {pricingNote(item) && (
                     <span className="ml-1 text-xs text-brand-yellow">
-                      (mayorista)
+                      ({pricingNote(item)})
                     </span>
                   )}
                   {prepared && preparationNote[mark(item.productId)] && (

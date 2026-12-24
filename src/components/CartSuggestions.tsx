@@ -3,7 +3,7 @@
 import ProductImage from "@/components/ProductImage";
 import { stores } from "@/data/stores";
 import { useCartStore } from "@/lib/cart-store";
-import { formatCurrency } from "@/lib/price";
+import { formatCurrency, shelfPrice } from "@/lib/price";
 import { isSoldOut, useShop } from "@/lib/shop-store";
 import { suggestFor } from "@/lib/suggestions";
 import { Product } from "@/types";
@@ -52,7 +52,7 @@ export default function CartSuggestions({
                 {p.name}
               </p>
               <p className="text-sm font-bold text-brand-yellow">
-                {formatCurrency(p.retailPrice)}
+                {formatCurrency(shelfPrice(p).price)}
               </p>
             </div>
             <button

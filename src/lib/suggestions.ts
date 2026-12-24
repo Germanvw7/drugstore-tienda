@@ -1,3 +1,4 @@
+import { shelfPrice } from "@/lib/price";
 import { Product } from "@/types";
 
 // Mientras no haya ventas para aprender, qué suele acompañar a cada categoría.
@@ -44,7 +45,7 @@ export function suggestFor(
         (category) =>
           candidates
             .filter((p) => p.category === category)
-            .sort((a, b) => a.retailPrice - b.retailPrice)[0] ?? []
+            .sort((a, b) => shelfPrice(a).price - shelfPrice(b).price)[0] ?? []
       ),
     ]),
   ].slice(0, max);

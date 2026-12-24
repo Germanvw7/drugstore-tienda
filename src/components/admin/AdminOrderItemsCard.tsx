@@ -3,7 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Order } from "@/types";
-import { cashSummary, formatCurrency, netTotal, refundDue } from "@/lib/price";
+import {
+  cashSummary,
+  formatCurrency,
+  pricingNote,
+  netTotal,
+  refundDue,
+} from "@/lib/price";
 import { paymentMethodLabel } from "@/lib/order-labels";
 
 export default function AdminOrderItemsCard({ order }: { order: Order }) {
@@ -91,9 +97,9 @@ export default function AdminOrderItemsCard({ order }: { order: Order }) {
               }
             >
               {item.quantity}× {item.name}
-              {item.pricingMode === "wholesale" && (
+              {pricingNote(item) && (
                 <span className="ml-1 text-xs text-brand-yellow">
-                  (mayorista)
+                  ({pricingNote(item)})
                 </span>
               )}
               {order.preparation[item.productId] === "listo" && (

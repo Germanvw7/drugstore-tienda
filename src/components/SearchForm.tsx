@@ -6,7 +6,7 @@ import { useState } from "react";
 import ProductImage from "@/components/ProductImage";
 import { SearchIcon } from "@/components/icons";
 import { stores } from "@/data/stores";
-import { formatCurrency } from "@/lib/price";
+import { formatCurrency, shelfPrice } from "@/lib/price";
 import { searchProducts } from "@/lib/search";
 import { isSoldOut, useShop } from "@/lib/shop-store";
 import { Product } from "@/types";
@@ -104,7 +104,7 @@ export default function SearchForm({ products }: { products: Product[] }) {
                         <span className="shrink-0 text-sm font-bold text-brand-yellow">
                           {isSoldOut(p, storeId, stores.length)
                             ? "Sin stock"
-                            : formatCurrency(p.retailPrice)}
+                            : formatCurrency(shelfPrice(p).price)}
                         </span>
                       </Link>
                     </li>

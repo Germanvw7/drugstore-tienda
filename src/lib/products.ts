@@ -27,6 +27,7 @@ type ProductRow = {
   active: number;
   alcohol: number;
   soldOutAt: string | null;
+  promo: Product["promo"] | null;
   alertName: string | null;
   photoVersion: string | null;
   unitsPerBox: number | null;
@@ -34,12 +35,16 @@ type ProductRow = {
   updatedAt: string;
 };
 
-// Suma a cada producto en qué locales está agotado.
+// Suma a cada producto en qué locales está agotado y su oferta prendida.
 const SELECT_PRODUCTS = `
   SELECT products.*, (
     SELECT GROUP_CONCAT(storeId) FROM product_stock
     WHERE productId = products.id AND stock <= 0
-  ) AS soldOutAt
+  ) AS soldOutAt, (
+    SELECT COALESCE(o.percent, o.kind) FROM offer_products op
+    JOIN offers o ON o.id = op.offerId AND o.active = 1
+    WHERE op.productId = products.id
+  ) AS promo
   FROM products`;
 
 function rowToProduct(row: ProductRow): Product {
@@ -59,6 +64,7 @@ function rowToProduct(row: ProductRow): Product {
     featured: Boolean(row.featured),
     onSale: Boolean(row.onSale),
     originalPrice: row.originalPrice ?? undefined,
+    promo: row.promo ?? undefined,
     active: Boolean(row.active),
     alcohol: Boolean(row.alcohol),
     soldOutAt: (row.soldOutAt ?? "").split(",").filter(isStoreId),
@@ -100,13 +106,6 @@ export async function listProducts(): Promise<Product[]> {
 export async function listActiveProducts(): Promise<Product[]> {
   const rows = (await db.all(
     `${SELECT_PRODUCTS} WHERE active = 1 ORDER BY createdAt DESC`
-  )) as ProductRow[];
-  return rows.map(rowToProduct);
-}
-
-export async function listOnSaleProducts(): Promise<Product[]> {
-  const rows = (await db.all(
-    `${SELECT_PRODUCTS} WHERE active = 1 AND onSale = 1 ORDER BY createdAt DESC`
   )) as ProductRow[];
   return rows.map(rowToProduct);
 }
@@ -274,6 +273,7 @@ export async function deleteProduct(id: string): Promise<void> {
   await transaction(async () => {
     await db.run(`DELETE FROM products WHERE id = ?`, [id]);
     await db.run(`DELETE FROM product_stock WHERE productId = ?`, [id]);
+    await db.run(`DELETE FROM offer_products WHERE productId = ?`, [id]);
     await db.run(`DELETE FROM product_photos WHERE productId = ?`, [id]);
   });
 }

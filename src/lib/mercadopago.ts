@@ -28,13 +28,19 @@ export async function createPreference(order: Order, baseUrl: string) {
   const client = getClient();
   const preference = new Preference(client);
 
-  const items = order.items.map((item) => ({
-    id: item.productId,
-    title: item.name,
-    quantity: item.quantity,
-    unit_price: item.unitPrice,
-    currency_id: "ARS",
-  }));
+  const items = order.items.map((item) => {
+    // En un 3x2 la cantidad por el precio no da el total: va en un renglón.
+    const free = item.promo === "3x2" || item.promo === "2x1";
+    return {
+      id: item.productId,
+      title: free
+        ? `${item.quantity} × ${item.name} (${item.promo})`
+        : item.name,
+      quantity: free ? 1 : item.quantity,
+      unit_price: free ? item.lineTotal : item.unitPrice,
+      currency_id: "ARS",
+    };
+  });
 
   if (order.deliveryFee > 0) {
     items.push({

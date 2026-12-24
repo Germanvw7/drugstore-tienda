@@ -8,6 +8,15 @@ export type Category = {
   tint: string;
 };
 
+/** Oferta de un producto; un número es el porcentaje de descuento. */
+export type Promo = "3x2" | "2x1" | number;
+
+export type OfferInput = { promo: Promo; productIds: string[] };
+
+export type Offer = OfferInput & { id: string; active: boolean };
+
+export type PricingMode = "retail" | "wholesale" | "promo";
+
 export type Product = {
   id: string;
   slug: string;
@@ -22,6 +31,7 @@ export type Product = {
   featured: boolean;
   onSale: boolean;
   originalPrice?: number; // precio "antes de la oferta", para mostrar el descuento
+  promo?: Promo; // de la oferta prendida que lo incluye
   active: boolean;
   alcohol: boolean; // solo para mayores de 18
   soldOutAt: StoreId[]; // locales donde se agotó; "sin contar" no es agotado
@@ -82,7 +92,8 @@ export type SaleItem = {
   quantity: number;
   unitPrice: number;
   lineTotal: number;
-  pricingMode: "retail" | "wholesale";
+  pricingMode: PricingMode;
+  promo?: Promo; // la que se le aplicó
 };
 
 export type Sale = {
@@ -127,6 +138,7 @@ export type CartItem = {
   unitPriceRetail: number;
   unitPriceWholesale?: number;
   wholesaleMinQty?: number;
+  promo?: Promo;
   alcohol?: boolean; // los carritos viejos no lo tienen
   quantity: number;
 };
@@ -149,7 +161,8 @@ export type OrderItem = {
   quantity: number;
   unitPrice: number;
   lineTotal: number;
-  pricingMode: "retail" | "wholesale";
+  pricingMode: PricingMode;
+  promo?: Promo; // la que se le aplicó
   refunded?: boolean;
   alcohol?: boolean;
 };

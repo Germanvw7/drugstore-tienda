@@ -6,7 +6,7 @@ import ProductCard from "@/components/ProductCard";
 import ProductImage from "@/components/ProductImage";
 import ShareButton from "@/components/ShareButton";
 import { categories } from "@/data/categories";
-import { discountPercent, formatCurrency } from "@/lib/price";
+import { shelfPrice, formatCurrency } from "@/lib/price";
 import { getActiveProduct, listActiveProducts } from "@/lib/products";
 
 const MAX_SIMILAR = 4;
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!product) return { title: "Producto no encontrado | Drugstore" };
   const title = `${product.name} | Drugstore`;
   const description = [
-    `${formatCurrency(product.retailPrice)} / ${product.unit}.`,
+    `${formatCurrency(shelfPrice(product).price)} / ${product.unit}.`,
     product.description,
   ]
     .join(" ")
@@ -39,7 +39,7 @@ export default async function ProductPage({ params }: Props) {
   if (!product) notFound();
 
   const category = categories.find((c) => c.slug === product.category);
-  const discount = discountPercent(product);
+  const { label } = shelfPrice(product);
   const similar = (await listActiveProducts())
     .filter((p) => p.category === product.category && p.id !== product.id)
     .slice(0, MAX_SIMILAR);
@@ -69,9 +69,9 @@ export default async function ProductPage({ params }: Props) {
             product={product}
             className="aspect-[4/3] rounded-3xl text-9xl md:aspect-square"
           />
-          {discount > 0 && (
+          {label && (
             <span className="absolute left-3 top-3 rounded-full bg-brand-red px-3 py-1.5 text-sm font-extrabold text-white shadow">
-              -{discount}% OFF
+              {label}
             </span>
           )}
         </div>

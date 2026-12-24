@@ -5,12 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import CashField, { CashDraft, cashAmount } from "@/components/CashField";
 import { useCartStore } from "@/lib/cart-store";
-import {
-  formatCurrency,
-  isWholesale,
-  lineTotalFor,
-  unitPriceFor,
-} from "@/lib/price";
+import { formatCurrency, priceLine } from "@/lib/price";
 import { stores, storeAddress } from "@/data/stores";
 import { Customer, fullAddress, useMyOrders } from "@/lib/my-orders";
 import { useShop } from "@/lib/shop-store";
@@ -23,7 +18,7 @@ export default function CheckoutPage() {
   const items = useCartStore((s) => s.items);
   // De los mismos productos que se muestran: si no, al abrir la página con el
   // carrito guardado, el servidor y el teléfono muestran totales distintos.
-  const subtotal = items.reduce((sum, i) => sum + lineTotalFor(i), 0);
+  const subtotal = items.reduce((sum, i) => sum + priceLine(i).total, 0);
   const clear = useCartStore((s) => s.clear);
   const mounted = useHydrated();
   const { storeId, setStoreId } = useShop();
@@ -105,13 +100,12 @@ export default function CheckoutPage() {
           cashWith,
           substitutionPolicy,
           adult,
+          // Los importes van para que el servidor detecte si cambiaron.
           items: items.map((item) => ({
             productId: item.productId,
             name: item.name,
             quantity: item.quantity,
-            unitPrice: unitPriceFor(item),
-            lineTotal: lineTotalFor(item),
-            pricingMode: isWholesale(item) ? "wholesale" : "retail",
+            lineTotal: priceLine(item).total,
           })),
           subtotal,
           deliveryFee,
@@ -446,7 +440,7 @@ export default function CheckoutPage() {
                   {item.quantity}× {item.name}
                 </span>
                 <span className="text-brand-cream/60">
-                  {formatCurrency(lineTotalFor(item))}
+                  {formatCurrency(priceLine(item).total)}
                 </span>
               </li>
             ))}

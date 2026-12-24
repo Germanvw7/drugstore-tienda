@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { formatDateTime } from "@/lib/business-day";
-import { formatCurrency } from "@/lib/price";
+import { formatCurrency, pricingNote } from "@/lib/price";
 import { formatQty } from "@/lib/quantity";
 import { notifyStockChanged } from "@/lib/stock-events";
 import { Sale } from "@/types";
@@ -65,7 +65,7 @@ export default function SalesList({ sales }: { sales: Sale[] }) {
                 .map(
                   (i) =>
                     `${formatQty(i.quantity)}× ${i.name}${
-                      i.pricingMode === "wholesale" ? " (mayorista)" : ""
+                      pricingNote(i) ? ` (${pricingNote(i)})` : ""
                     }`
                 )
                 .join(", ")}

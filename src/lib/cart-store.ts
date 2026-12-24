@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { CartItem, Product } from "@/types";
-import { lineTotalFor, unitPriceFor } from "@/lib/price";
+import { priceLine } from "@/lib/price";
 
 type CartState = {
   items: CartItem[];
@@ -33,6 +33,7 @@ function toCartItem(product: Product, quantity: number): CartItem {
     unitPriceRetail: product.retailPrice,
     unitPriceWholesale: product.wholesalePrice,
     wholesaleMinQty: product.wholesaleMinQty,
+    promo: product.promo,
     alcohol: product.alcohol,
     quantity,
   };
@@ -94,7 +95,7 @@ export const useCartStore = create<CartState>()(
         const gone = items.filter((i) => !byId.has(i.productId));
         const repriced = next.filter((n) => {
           const before = items.find((i) => i.productId === n.productId)!;
-          return unitPriceFor(before) !== unitPriceFor(n);
+          return priceLine(before).total !== priceLine(n).total;
         });
         const notes = [
           repriced.length > 0 &&
@@ -126,7 +127,8 @@ export const useCartStore = create<CartState>()(
       },
       clear: () => set({ items: [] }),
       totalItems: () => get().items.reduce((sum, i) => sum + i.quantity, 0),
-      subtotal: () => get().items.reduce((sum, i) => sum + lineTotalFor(i), 0),
+      subtotal: () =>
+        get().items.reduce((sum, i) => sum + priceLine(i).total, 0),
     }),
     { name: "drugstore-cart", partialize: (state) => ({ items: state.items }) }
   )

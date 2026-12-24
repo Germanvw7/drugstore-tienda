@@ -8,7 +8,7 @@ import {
 import { clientIp, hit } from "@/lib/rate-limit";
 import { isStoreId, StoreId } from "@/data/stores";
 import { storeInfo } from "@/data/store-info";
-import { isWholesale, unitPriceFor } from "@/lib/price";
+import { pricedProduct, priceLine } from "@/lib/price";
 import { createPreference } from "@/lib/mercadopago";
 import { notifyOrder } from "@/lib/push";
 import { listActiveProducts } from "@/lib/products";
@@ -140,20 +140,15 @@ export async function POST(req: NextRequest) {
   }
   const items: OrderItem[] = [...quantities].map(([productId, quantity]) => {
     const product = catalog.get(productId)!;
-    const priced = {
-      quantity,
-      unitPriceRetail: product.retailPrice,
-      unitPriceWholesale: product.wholesalePrice,
-      wholesaleMinQty: product.wholesaleMinQty,
-    };
-    const unitPrice = unitPriceFor(priced);
+    const price = priceLine(pricedProduct(product, quantity));
     return {
       productId,
       name: product.name,
       quantity,
-      unitPrice,
-      lineTotal: unitPrice * quantity,
-      pricingMode: isWholesale(priced) ? "wholesale" : "retail",
+      unitPrice: price.unitPrice,
+      lineTotal: price.total,
+      pricingMode: price.mode,
+      promo: price.mode === "promo" ? product.promo : undefined,
       alcohol: product.alcohol || undefined,
     };
   });
@@ -168,7 +163,7 @@ export async function POST(req: NextRequest) {
   if (!(Math.abs(total - Number(body.total)) < 1)) {
     const changed = items.filter((item) => {
       const sent = body.items.find((i) => i.productId === item.productId);
-      return sent?.unitPrice !== item.unitPrice;
+      return sent?.lineTotal !== item.lineTotal;
     });
     return NextResponse.json(
       {

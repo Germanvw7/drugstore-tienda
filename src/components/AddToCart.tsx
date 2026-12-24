@@ -4,7 +4,12 @@ import { useState } from "react";
 import QuantityStepper from "@/components/QuantityStepper";
 import { stores } from "@/data/stores";
 import { useCartStore } from "@/lib/cart-store";
-import { discountPercent, formatCurrency } from "@/lib/price";
+import {
+  formatCurrency,
+  priceLine,
+  pricedProduct,
+  shelfPrice,
+} from "@/lib/price";
 import { isSoldOut, useShop } from "@/lib/shop-store";
 import { useHydrated } from "@/lib/use-hydrated";
 import { useQuantityLimit } from "@/lib/use-quantity-limit";
@@ -35,11 +40,9 @@ export default function AddToCart({
   });
   const soldOut = isSoldOut(product, storeId, stores.length);
 
-  const willBeWholesale =
-    product.wholesalePrice && product.wholesaleMinQty
-      ? quantity >= product.wholesaleMinQty
-      : false;
-  const showDiscount = !willBeWholesale && discountPercent(product) > 0;
+  const shelf = shelfPrice(product);
+  const { mode, unitPrice } = priceLine(pricedProduct(product, quantity));
+  const showDiscount = mode !== "wholesale" && shelf.before !== undefined;
   const large = size === "lg";
 
   async function handleAdd() {
@@ -59,7 +62,7 @@ export default function AddToCart({
       <div>
         {showDiscount && (
           <p className="text-sm text-brand-cream/40 line-through">
-            {formatCurrency(product.originalPrice!)}
+            {formatCurrency(shelf.before!)}
           </p>
         )}
         <p
@@ -67,13 +70,18 @@ export default function AddToCart({
             showDiscount ? "text-brand-red" : "text-brand-yellow"
           }`}
         >
-          {formatCurrency(
-            willBeWholesale ? product.wholesalePrice! : product.retailPrice
-          )}
+          {formatCurrency(unitPrice)}
           <span className="ml-1 text-xs font-normal text-brand-cream/50">
             / {product.unit}
           </span>
         </p>
+        {typeof product.promo === "string" && (
+          <p className="text-xs font-bold text-brand-red">
+            {product.promo === "3x2"
+              ? "Llevás 3 y pagás 2"
+              : "Llevás 2 y pagás 1"}
+          </p>
+        )}
         {product.wholesalePrice && product.wholesaleMinQty && (
           <p className="text-xs text-brand-cream/50">
             Mayorista {formatCurrency(product.wholesalePrice)} desde{" "}

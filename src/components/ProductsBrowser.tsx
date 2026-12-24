@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import ProductCard from "@/components/ProductCard";
 import { categories } from "@/data/categories";
 import { stores } from "@/data/stores";
+import { isOnOffer, shelfPrice } from "@/lib/price";
 import { searchProducts } from "@/lib/search";
 import { isSoldOut, useShop } from "@/lib/shop-store";
 import { Product } from "@/types";
@@ -12,8 +13,8 @@ import { Product } from "@/types";
 type Sort = "" | "barato" | "caro" | "nombre";
 
 const compare: Record<Exclude<Sort, "">, (a: Product, b: Product) => number> = {
-  barato: (a, b) => a.retailPrice - b.retailPrice,
-  caro: (a, b) => b.retailPrice - a.retailPrice,
+  barato: (a, b) => shelfPrice(a).price - shelfPrice(b).price,
+  caro: (a, b) => shelfPrice(b).price - shelfPrice(a).price,
   nombre: (a, b) => a.name.localeCompare(b.name, "es"),
 };
 
@@ -44,7 +45,7 @@ export default function ProductsBrowser({
     const found = searchProducts(products, search).filter(
       (p) =>
         (category === "todas" || p.category === category) &&
-        (!onlyOnSale || p.onSale) &&
+        (!onlyOnSale || isOnOffer(p)) &&
         (!onlyInStock || !isSoldOut(p, storeId, stores.length))
     );
     return sort ? found.sort(compare[sort]) : found;

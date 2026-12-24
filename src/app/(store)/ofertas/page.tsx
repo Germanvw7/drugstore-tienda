@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import ProductCard from "@/components/ProductCard";
-import { listOnSaleProducts } from "@/lib/products";
+import { isOnOffer } from "@/lib/price";
+import { listActiveProducts } from "@/lib/products";
 
 export const metadata: Metadata = { title: "Ofertas | Drugstore" };
 
 export const dynamic = "force-dynamic";
 
 export default async function OfertasPage() {
-  const products = await listOnSaleProducts();
+  const products = (await listActiveProducts()).filter(isOnOffer);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">

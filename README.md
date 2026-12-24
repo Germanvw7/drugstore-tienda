@@ -36,6 +36,9 @@ Encargos se manejan por local, con un selector arriba. Desde ahí podés:
   **oferta** (con un precio anterior opcional para mostrar el descuento
   tachado). Los cambios se ven al instante en la tienda — no hace falta
   tocar código ni redeployar.
+- **Ofertas**: 3x2, 2x1 o un porcentaje de descuento en los productos que se
+  elijan; se prenden y apagan cuando haga falta. Valen en la página y en el
+  mostrador. Si además hay precio mayorista, se cobra lo más barato de los dos.
 - **Cambiar precios** (en Productos): muestra todos los precios juntos para
   escribir los nuevos o sumar un porcentaje por categoría, y se guardan de una.
 - **Alcohol**: los productos marcados "Tiene alcohol (+18)" piden al cliente

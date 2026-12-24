@@ -5,7 +5,7 @@ import AddToCart from "@/components/AddToCart";
 import ProductImage from "@/components/ProductImage";
 import { categories } from "@/data/categories";
 import { stores } from "@/data/stores";
-import { discountPercent } from "@/lib/price";
+import { shelfPrice } from "@/lib/price";
 import { isSoldOut, useShop } from "@/lib/shop-store";
 import { Product } from "@/types";
 
@@ -13,14 +13,14 @@ export default function ProductCard({ product }: { product: Product }) {
   const { storeId } = useShop();
   const soldOut = isSoldOut(product, storeId, stores.length);
   const category = categories.find((c) => c.slug === product.category);
-  const discount = discountPercent(product);
+  const { label } = shelfPrice(product);
   const href = `/productos/${product.slug}`;
 
   return (
     <div className="relative flex w-full flex-col overflow-hidden rounded-2xl border border-brand-yellow/15 bg-brand-black-soft transition-shadow hover:border-brand-yellow/40 hover:shadow-[0_0_0_1px_var(--color-brand-yellow)]">
-      {discount > 0 && (
+      {label && (
         <span className="absolute left-2 top-2 z-10 rounded-full bg-brand-red px-2.5 py-1 text-xs font-extrabold text-white shadow">
-          -{discount}% OFF
+          {label}
         </span>
       )}
       {soldOut && (

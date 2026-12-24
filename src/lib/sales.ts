@@ -2,7 +2,7 @@ import { db, transaction } from "@/lib/db";
 import { StoreId } from "@/data/stores";
 import { businessDayRange } from "@/lib/business-day";
 import { listOrdersBetween } from "@/lib/orders";
-import { isWholesale, netTotal, unitPriceFor } from "@/lib/price";
+import { netTotal, pricedProduct, priceLine } from "@/lib/price";
 import { getAdminProduct } from "@/lib/products";
 import { deductStock, restoreStock, StockError } from "@/lib/stock";
 import { sectionOf } from "@/lib/sections";
@@ -60,21 +60,16 @@ export async function createSale(
           `${product.name} no tiene precio. Cargalo en Productos antes de venderlo.`
         );
       }
-      const priced = {
-        quantity,
-        unitPriceRetail: product.retailPrice,
-        unitPriceWholesale: product.wholesalePrice,
-        wholesaleMinQty: product.wholesaleMinQty,
-      };
-      const unitPrice = unitPriceFor(priced);
+      const price = priceLine(pricedProduct(product, quantity));
       items.push({
         productId,
         name: product.name,
         section: product.section,
         quantity,
-        unitPrice,
-        lineTotal: Math.round(unitPrice * quantity * 100) / 100,
-        pricingMode: isWholesale(priced) ? "wholesale" : "retail",
+        unitPrice: price.unitPrice,
+        lineTotal: price.total,
+        pricingMode: price.mode,
+        promo: price.mode === "promo" ? product.promo : undefined,
       });
     }
 
