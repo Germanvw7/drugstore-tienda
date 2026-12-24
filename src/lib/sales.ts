@@ -1,10 +1,12 @@
 import { db, transaction } from "@/lib/db";
 import { StoreId } from "@/data/stores";
 import { businessDayRange } from "@/lib/business-day";
-import { isWholesale, unitPriceFor } from "@/lib/price";
+import { listOrdersBetween } from "@/lib/orders";
+import { isWholesale, netTotal, unitPriceFor } from "@/lib/price";
 import { getAdminProduct } from "@/lib/products";
 import { deductStock, restoreStock, StockError } from "@/lib/stock";
-import { DayTotals, Sale, SaleItem } from "@/types";
+import { sectionOf } from "@/lib/sections";
+import { DayTotals, Order, Sale, SaleItem } from "@/types";
 
 type SaleRow = {
   id: string;
@@ -115,18 +117,66 @@ export async function listSalesOfDay(
   return rows.map(rowToSale);
 }
 
-export function dayTotals(sales: Sale[]): DayTotals {
+/** Un pedido es una venta si no se canceló ni se espera su pago online. */
+function isOnlineSale(order: Order): boolean {
+  return (
+    order.status !== "cancelado" &&
+    order.paymentStatus !== "refunded" &&
+    (order.paymentMethod !== "mercadopago" || order.paymentStatus === "paid")
+  );
+}
+
+/** Mostrador y página juntos, según el día en que se hizo cada venta. */
+export async function dayTotals(
+  storeId: StoreId,
+  day: string
+): Promise<DayTotals> {
   const totals: DayTotals = {
     mercaderia: 0,
     descartables: 0,
+    counter: 0,
+    counterCount: 0,
+    online: 0,
+    onlineCount: 0,
+    delivery: 0,
     total: 0,
-    count: 0,
   };
-  for (const sale of sales) {
+
+  for (const sale of await listSalesOfDay(storeId, day)) {
     if (sale.voidedAt) continue;
-    totals.count += 1;
-    totals.total += sale.total;
+    totals.counterCount += 1;
+    totals.counter += sale.total;
     for (const item of sale.items) totals[item.section] += item.lineTotal;
   }
+
+  const orders = (
+    await listOrdersBetween(storeId, ...businessDayRange(day))
+  ).filter(isOnlineSale);
+  const categories = new Map(
+    orders.length > 0
+      ? (
+          await db.all<{ id: string; category: string }>(
+            `SELECT id, category FROM products`
+          )
+        ).map((p) => [p.id, p.category])
+      : []
+  );
+  for (const order of orders) {
+    const amount = netTotal(order);
+    if (amount <= 0) continue;
+    totals.onlineCount += 1;
+    totals.online += amount;
+    totals.delivery += order.deliveryFee;
+    for (const item of order.items) {
+      const notCharged =
+        item.refunded ||
+        (order.missingAmount > 0 &&
+          order.preparation[item.productId] === "falta");
+      if (notCharged) continue;
+      totals[sectionOf(categories.get(item.productId) ?? "")] += item.lineTotal;
+    }
+  }
+
+  totals.total = totals.counter + totals.online;
   return totals;
 }

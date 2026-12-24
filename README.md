@@ -36,6 +36,8 @@ Encargos se manejan por local, con un selector arriba. Desde ahí podés:
   tocar código ni redeployar.
 - **Alcohol**: los productos marcados "Tiene alcohol (+18)" piden al cliente
   confirmar que es mayor, y al empleado, que pida el DNI al entregar.
+- **Hoy**: pedidos por entregar, vendido en cada local (mostrador y página),
+  qué reponer y qué plata hay que devolver.
 - **Pedidos**: ver todos los pedidos que van entrando, con los datos del
   cliente y el detalle de la compra, y actualizar el estado de preparación
   (Nuevo → En preparación → Listo → Entregado) y el estado de pago

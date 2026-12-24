@@ -1,4 +1,4 @@
-import { CartItem } from "@/types";
+import { CartItem, Order } from "@/types";
 
 export function formatCurrency(amount: number): string {
   return new Intl.NumberFormat("es-AR", {
@@ -15,6 +15,28 @@ export function netTotal(order: {
   missingAmount?: number;
 }): number {
   return order.total - (order.missingAmount ?? 0) - (order.refundedAmount ?? 0);
+}
+
+/** Plata ya cobrada que hay que devolver: por lo que faltó o por cancelarse. */
+export function refundDue(
+  order: Pick<
+    Order,
+    | "status"
+    | "paymentStatus"
+    | "total"
+    | "missingAmount"
+    | "refundedAmount"
+    | "items"
+    | "preparation"
+  >
+): number {
+  if (order.paymentStatus !== "paid") return 0;
+  if (order.status === "cancelado") return netTotal(order);
+  // Lo que faltó antes de cobrar ya se descontó.
+  if (order.missingAmount > 0) return 0;
+  return order.items
+    .filter((i) => order.preparation[i.productId] === "falta" && !i.refunded)
+    .reduce((sum, i) => sum + i.lineTotal, 0);
 }
 
 /** Con cuánto paga en efectivo y el vuelto, sobre lo que se cobra. */

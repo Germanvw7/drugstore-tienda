@@ -93,9 +93,14 @@ export type Sale = {
   voidedAt?: string;
 };
 
+/** Lo vendido en una jornada, por dónde y qué. */
 export type DayTotals = Record<StockSection, number> & {
+  counter: number;
+  counterCount: number;
+  online: number;
+  onlineCount: number;
+  delivery: number;
   total: number;
-  count: number;
 };
 
 export type ProductInput = {

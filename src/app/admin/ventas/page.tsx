@@ -13,6 +13,7 @@ import { formatCurrency } from "@/lib/price";
 import { currentAdminStore } from "@/lib/admin-store";
 import { listStoreProducts } from "@/lib/products";
 import { dayTotals, listSalesOfDay } from "@/lib/sales";
+import { countLabel } from "@/lib/quantity";
 import { sectionLabel, sections } from "@/lib/sections";
 
 export const dynamic = "force-dynamic";
@@ -28,17 +29,23 @@ export default async function AdminVentasPage({
   const day = isValidDay(dia) && dia <= today ? dia : today;
   const isToday = day === today;
   const sales = await listSalesOfDay(storeId, day);
-  const totals = dayTotals(sales);
+  const totals = await dayTotals(storeId, day);
 
   const cards = [
-    ...sections.map((s) => ({ label: sectionLabel[s], amount: totals[s] })),
     { label: "Total", amount: totals.total },
+    { label: "Mostrador", amount: totals.counter },
+    { label: "Página", amount: totals.online },
   ];
+
+  const what = [
+    ...sections.map((s) => ({ label: sectionLabel[s], amount: totals[s] })),
+    { label: "Envíos", amount: totals.delivery },
+  ].filter((w) => w.amount > 0);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
       <h1 className="font-display text-3xl font-extrabold text-brand-cream">
-        Ventas del mostrador
+        Ventas
       </h1>
 
       <StorePicker current={storeId} />
@@ -95,14 +102,31 @@ export default async function AdminVentasPage({
             </div>
           ))}
         </dl>
+        {what.length > 0 && (
+          <p className="mt-3 text-sm text-brand-cream/80">
+            {what
+              .map((w) => `${w.label}: ${formatCurrency(w.amount)}`)
+              .join(" · ")}
+          </p>
+        )}
         <p className="mt-2 text-xs text-brand-cream/60">
-          {totals.count} venta{totals.count === 1 ? "" : "s"} sin contar las
-          anuladas. No incluye pedidos online. La jornada va de{" "}
+          {countLabel(totals.counterCount, "venta")} de mostrador, sin las
+          anuladas, y {countLabel(totals.onlineCount, "pedido")} de la página,
+          sin los cancelados ni los de Mercado Pago sin pagar. La jornada va de{" "}
           {storeInfo.dayStartsAtHour} a {storeInfo.dayStartsAtHour} de la
           mañana, para que lo vendido después de medianoche quede en la misma
           noche.
         </p>
 
+        <h3 className="mt-8 font-display text-lg font-bold text-brand-cream">
+          Ventas de mostrador
+        </h3>
+        <Link
+          href={`/admin/pedidos?local=${storeId}&dia=${day}`}
+          className="text-sm font-semibold text-brand-yellow hover:underline"
+        >
+          Ver los pedidos de la página de este día →
+        </Link>
         <SalesList sales={sales} />
       </section>
     </div>

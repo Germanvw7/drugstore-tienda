@@ -3,7 +3,7 @@
   "name": "Panel · Drugstore",
   "short_name": "Panel",
   "lang": "es-AR",
-  "start_url": "/admin/stock",
+  "start_url": "/admin",
   "scope": "/admin",
   "display": "standalone",
   "background_color": "#0d0d0d",

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Order } from "@/types";
-import { cashSummary, formatCurrency, netTotal } from "@/lib/price";
+import { cashSummary, formatCurrency, netTotal, refundDue } from "@/lib/price";
 import { paymentMethodLabel } from "@/lib/order-labels";
 
 export default function AdminOrderItemsCard({ order }: { order: Order }) {
@@ -11,23 +11,22 @@ export default function AdminOrderItemsCard({ order }: { order: Order }) {
   const [refundingId, setRefundingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const canRefund =
-    order.paymentMethod === "mercadopago" && order.paymentStatus === "paid";
-
-  // Lo que faltó antes de cobrar ya se descontó: missingAmount.
-  const toRefund =
-    order.paymentStatus === "paid" && order.missingAmount === 0
-      ? order.items
-          .filter(
-            (i) => order.preparation[i.productId] === "falta" && !i.refunded
-          )
-          .reduce((sum, i) => sum + i.lineTotal, 0)
-      : 0;
+  const toRefund = refundDue(order);
+  const byMercadoPago = order.paymentMethod === "mercadopago";
+  const canRefund = byMercadoPago && order.paymentStatus === "paid";
+  // En efectivo o transferencia solo se anota que ya se devolvió.
+  const canNote = (productId: string) =>
+    !byMercadoPago &&
+    toRefund > 0 &&
+    order.status !== "cancelado" &&
+    order.preparation[productId] === "falta";
 
   async function handleRefund(productId: string, name: string, amount: number) {
     if (
       !confirm(
-        `¿Reintegrar ${formatCurrency(amount)} por "${name}" a través de Mercado Pago? Esta acción no se puede deshacer.`
+        byMercadoPago
+          ? `¿Reintegrar ${formatCurrency(amount)} por "${name}" a través de Mercado Pago? Esta acción no se puede deshacer.`
+          : `¿Ya le devolviste ${formatCurrency(amount)} por "${name}"? Se anota en el pedido; la plata la devolvés vos.`
       )
     ) {
       return;
@@ -63,8 +62,10 @@ export default function AdminOrderItemsCard({ order }: { order: Order }) {
 
       {toRefund > 0 && (
         <p className="mt-2 rounded-lg border border-brand-red/40 bg-brand-red/10 px-3 py-2 text-sm font-semibold text-brand-cream">
-          Ya estaba pago y faltó mercadería: hay que devolver{" "}
-          {formatCurrency(toRefund)}.
+          {order.status === "cancelado"
+            ? "Se canceló y ya estaba pago"
+            : "Ya estaba pago y faltó mercadería"}
+          : hay que devolver {formatCurrency(toRefund)}.
         </p>
       )}
 
@@ -121,8 +122,8 @@ export default function AdminOrderItemsCard({ order }: { order: Order }) {
                   Reintegrado
                 </span>
               ) : (
-                canRefund &&
-                order.mpPaymentId && (
+                ((canRefund && order.mpPaymentId) ||
+                  canNote(item.productId)) && (
                   <button
                     onClick={() =>
                       handleRefund(item.productId, item.name, item.lineTotal)
@@ -131,8 +132,10 @@ export default function AdminOrderItemsCard({ order }: { order: Order }) {
                     className="rounded-full border border-brand-red/40 px-2 py-0.5 text-xs font-semibold text-brand-red hover:bg-brand-red/10 disabled:opacity-50"
                   >
                     {refundingId === item.productId
-                      ? "Reintegrando..."
-                      : "Sin stock: reintegrar"}
+                      ? "Guardando..."
+                      : byMercadoPago
+                        ? "Sin stock: reintegrar"
+                        : "Ya lo devolví"}
                   </button>
                 )
               )}

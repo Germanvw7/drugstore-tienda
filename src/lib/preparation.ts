@@ -1,13 +1,11 @@
 import { StoreId } from "@/data/stores";
 import { db, transaction } from "@/lib/db";
-import { netTotal } from "@/lib/price";
-import { getOrder, listOrders, setOrderStatus } from "@/lib/orders";
+import { netTotal, refundDue } from "@/lib/price";
+import { getOrder, listOpenOrders, setOrderStatus } from "@/lib/orders";
 import { Order, PreparationMark, Staff, StaffOrder } from "@/types";
 
 /** Error con un mensaje pensado para mostrarle a la persona. */
 export class PreparationError extends Error {}
-
-const OPEN_STATUSES: Order["status"][] = ["nuevo", "en_preparacion", "listo"];
 
 /** Lo que necesita quien arma el pedido, y nada más. */
 function toStaffOrder(order: Order): StaffOrder {
@@ -26,12 +24,7 @@ function toStaffOrder(order: Order): StaffOrder {
     total: netTotal(order),
     preparedBy: order.preparedBy,
     cashWith: order.cashWith,
-    toRefund:
-      order.paymentStatus === "paid" &&
-      order.items.some(
-        (i) => order.preparation[i.productId] === "falta" && !i.refunded
-      ) &&
-      order.missingAmount === 0,
+    toRefund: refundDue(order) > 0,
     hasAlcohol: order.items.some((i) => i.alcohol),
     items: order.items.map((i) => ({
       productId: i.productId,
@@ -44,9 +37,8 @@ function toStaffOrder(order: Order): StaffOrder {
 
 /** Pedidos por entregar de un local, primero los que más esperan. */
 export async function listStaffOrders(storeId: StoreId): Promise<StaffOrder[]> {
-  return (await listOrders())
-    .filter((o) => o.storeId === storeId && OPEN_STATUSES.includes(o.status))
-    .reverse()
+  return (await listOpenOrders())
+    .filter((o) => o.storeId === storeId)
     .map(toStaffOrder);
 }
 

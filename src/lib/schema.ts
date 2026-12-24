@@ -4,7 +4,7 @@ import type { Db } from "@/lib/db";
 
 // Hay que subirla con cada cambio de tablas o de catálogo: mientras coincida
 // con la guardada en la base, no se vuelve a revisar nada.
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)`,
@@ -221,6 +221,12 @@ async function seedCatalog(db: Db, version: number) {
   }
 }
 
+// Sobre columnas agregadas: se crean después de sumarlas.
+const LATE_INDEXES = [
+  `CREATE INDEX IF NOT EXISTS idx_orders_created ON orders (createdAt)`,
+  `CREATE INDEX IF NOT EXISTS idx_orders_status ON orders (status, createdAt)`,
+];
+
 /** Deja la base al día. Si dos procesos arrancan juntos, el segundo espera. */
 export async function migrate(
   db: Db,
@@ -232,6 +238,7 @@ export async function migrate(
     if (version >= SCHEMA_VERSION) return;
     for (const sql of TABLES) await tx.run(sql);
     await addMissingColumns(tx);
+    for (const sql of LATE_INDEXES) await tx.run(sql);
     await seedCatalog(tx, version);
     await tx.run(
       `INSERT INTO meta (key, value) VALUES ('schema', ?)

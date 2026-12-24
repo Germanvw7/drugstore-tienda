@@ -35,10 +35,6 @@ const substitutionIcon: Record<string, string> = {
 };
 
 export default function AdminOrdersTable({ orders }: { orders: Order[] }) {
-  if (orders.length === 0) {
-    return <p className="mt-8 text-brand-cream/60">Todavía no hay pedidos.</p>;
-  }
-
   return (
     <div className="mt-6 scrollbar-thin overflow-x-auto rounded-2xl border border-brand-yellow/15">
       <table className="w-full max-md:block md:min-w-[1100px] text-left text-sm">

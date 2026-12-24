@@ -21,19 +21,14 @@ export async function POST(
     );
   }
 
-  if (order.paymentMethod !== "mercadopago") {
-    return NextResponse.json(
-      { error: "Este pedido no se pagó con Mercado Pago." },
-      { status: 400 }
-    );
-  }
+  const byMercadoPago = order.paymentMethod === "mercadopago";
   if (order.paymentStatus !== "paid") {
     return NextResponse.json(
       { error: "El pago todavía no está acreditado como pagado." },
       { status: 400 }
     );
   }
-  if (!order.mpPaymentId) {
+  if (byMercadoPago && !order.mpPaymentId) {
     return NextResponse.json(
       {
         error:
@@ -58,12 +53,15 @@ export async function POST(
   }
 
   try {
-    const result = await refundPayment(order.mpPaymentId, item.lineTotal);
+    // En efectivo o transferencia la plata la devuelve el dueño: se anota.
+    const result = byMercadoPago
+      ? await refundPayment(order.mpPaymentId!, item.lineTotal)
+      : {};
     const updated = await addOrderRefund(id, {
       itemProductId: item.productId,
       itemName: item.name,
       amount: item.lineTotal,
-      mpRefundId: result.id ? String(result.id) : undefined,
+      mpRefundId: "id" in result && result.id ? String(result.id) : undefined,
     });
     return NextResponse.json({ order: updated });
   } catch (err) {

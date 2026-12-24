@@ -1,6 +1,8 @@
 import { nanoid } from "nanoid";
 import { db, transaction } from "@/lib/db";
 import { StoreId } from "@/data/stores";
+import { refundDue } from "@/lib/price";
+import { matchesSearch } from "@/lib/search";
 import { deductStock, restoreStock } from "@/lib/stock";
 import {
   Order,
@@ -239,6 +241,90 @@ export async function listOrdersByIds(ids: string[]): Promise<Order[]> {
     ids
   )) as RawOrderRow[];
   return rows.map(rowToOrder);
+}
+
+export async function listOrdersBetween(
+  storeId: StoreId,
+  from: string,
+  to: string
+): Promise<Order[]> {
+  const rows = (await db.all(
+    `SELECT * FROM orders WHERE storeId = ? AND createdAt >= ? AND createdAt < ?`,
+    [storeId, from, to]
+  )) as RawOrderRow[];
+  return rows.map(rowToOrder);
+}
+
+/** Pedidos que faltan entregar, primero los que más esperan. */
+export async function listOpenOrders(): Promise<Order[]> {
+  const rows = (await db.all(
+    `SELECT * FROM orders WHERE status IN ('nuevo', 'en_preparacion', 'listo')
+       ORDER BY createdAt`
+  )) as RawOrderRow[];
+  return rows.map(rowToOrder);
+}
+
+/** Pedidos ya cobrados en los que hay que devolver plata. */
+export async function listOrdersToRefund(): Promise<Order[]> {
+  const rows = (await db.all(
+    `SELECT * FROM orders WHERE paymentStatus = 'paid'
+       AND (status = 'cancelado' OR preparationJson LIKE '%"falta"%')
+       ORDER BY createdAt`
+  )) as RawOrderRow[];
+  return rows.map(rowToOrder).filter((o) => refundDue(o) > 0);
+}
+
+export type OrderFilters = {
+  text: string;
+  storeId?: StoreId;
+  status?: OrderStatus;
+  range?: [from: string, to: string];
+};
+
+/** Una página de pedidos, del más nuevo al más viejo. */
+export async function searchOrders(
+  { text, storeId, status, range }: OrderFilters,
+  page: number,
+  pageSize: number
+): Promise<{ orders: Order[]; count: number }> {
+  const where = ["1 = 1"];
+  const args: string[] = [];
+  if (storeId) {
+    where.push("storeId = ?");
+    args.push(storeId);
+  }
+  if (status) {
+    where.push("status = ?");
+    args.push(status);
+  }
+  if (range) {
+    where.push("createdAt >= ? AND createdAt < ?");
+    args.push(...range);
+  }
+  const rows = await db.all<{
+    id: string;
+    customerName: string;
+    customerPhone: string;
+  }>(
+    `SELECT id, customerName, customerPhone FROM orders
+       WHERE ${where.join(" AND ")} ORDER BY createdAt DESC, id`,
+    args
+  );
+  // SQLite no compara sin acentos, así que el texto se busca acá.
+  const term = text.trim().replace(/^#/, "");
+  const digits = term.replace(/\D/g, "");
+  const found = rows.filter(
+    (r) =>
+      r.id === term ||
+      matchesSearch(r.customerName, term) ||
+      (digits.length >= 4 &&
+        r.customerPhone.replace(/\D/g, "").includes(digits))
+  );
+  const ids = found
+    .slice((page - 1) * pageSize, page * pageSize)
+    .map((r) => r.id);
+  const byId = new Map((await listOrdersByIds(ids)).map((o) => [o.id, o]));
+  return { orders: ids.map((id) => byId.get(id)!), count: found.length };
 }
 
 export async function listOrders(): Promise<Order[]> {

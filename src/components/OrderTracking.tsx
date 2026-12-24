@@ -1,4 +1,4 @@
-import { AWAITING_PAYMENT, trackingLabel } from "@/lib/order-labels";
+import { awaitsPayment, trackingLabel } from "@/lib/order-labels";
 import { Order } from "@/types";
 
 const STEPS = ["nuevo", "en_preparacion", "listo", "entregado"] as const;
@@ -16,7 +16,7 @@ export default function OrderTracking({ order }: { order: Order }) {
   }
 
   const current = STEPS.indexOf(order.status);
-  const awaitingPayment = trackingLabel(order) === AWAITING_PAYMENT;
+  const awaitingPayment = awaitsPayment(order);
   return (
     <ol aria-label="Seguimiento del pedido" className="mt-6">
       {STEPS.map((status, i) => {

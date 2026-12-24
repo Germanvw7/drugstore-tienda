@@ -31,3 +31,8 @@ export function parseQty(
   if (qty > 1_000_000) return null;
   return (min === "zero" ? qty >= 0 : qty > 0) ? qty : null;
 }
+
+/** "1 pedido", "3 pedidos". */
+export function countLabel(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}

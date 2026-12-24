@@ -17,6 +17,7 @@ export default function AdminNav() {
   }
 
   const links = [
+    { href: "/admin", label: "Hoy" },
     { href: "/admin/stock", label: "Stock" },
     { href: "/admin/ventas", label: "Ventas" },
     { href: "/admin/encargos", label: "Encargos" },
@@ -38,7 +39,11 @@ export default function AdminNav() {
                 key={link.href}
                 href={link.href}
                 className={`text-sm font-semibold transition-colors ${
-                  pathname.startsWith(link.href)
+                  (
+                    link.href === "/admin"
+                      ? pathname === "/admin"
+                      : pathname.startsWith(link.href)
+                  )
                     ? "text-brand-yellow"
                     : "text-brand-cream/70 hover:text-brand-cream"
                 }`}

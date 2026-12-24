@@ -46,21 +46,24 @@ export const substitutionPolicyShortLabel: Record<string, string> = {
   consultar: "Consultar por WhatsApp",
 };
 
-export const AWAITING_PAYMENT = "Falta confirmar el pago";
+type Tracked = Pick<
+  Order,
+  "status" | "deliveryMethod" | "paymentMethod" | "paymentStatus"
+>;
+
+/** Eligió Mercado Pago y todavía no se confirmó el pago. */
+export function awaitsPayment(order: Tracked): boolean {
+  return (
+    order.status === "nuevo" &&
+    order.paymentMethod === "mercadopago" &&
+    (order.paymentStatus === "pending" || order.paymentStatus === "failed")
+  );
+}
 
 /** Cómo le contamos al cliente en qué está su pedido. */
-export function trackingLabel(
-  order: Pick<
-    Order,
-    "status" | "deliveryMethod" | "paymentMethod" | "paymentStatus"
-  >
-): string {
-  if (order.status === "nuevo") {
-    const unpaid =
-      order.paymentMethod === "mercadopago" &&
-      (order.paymentStatus === "pending" || order.paymentStatus === "failed");
-    return unpaid ? AWAITING_PAYMENT : "Recibido";
-  }
+export function trackingLabel(order: Tracked): string {
+  if (awaitsPayment(order)) return "Falta confirmar el pago";
+  if (order.status === "nuevo") return "Recibido";
   if (order.status === "listo") {
     return order.deliveryMethod === "retiro"
       ? "Listo para retirar"

@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") || "/admin/stock";
+  const next = searchParams.get("next") || "/admin";
 
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
