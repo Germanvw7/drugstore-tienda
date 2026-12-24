@@ -1,4 +1,6 @@
 import Link from "next/link";
+import AutoRefresh from "@/components/AutoRefresh";
+import OrderTracking from "@/components/OrderTracking";
 import { notFound } from "next/navigation";
 import { getOrder } from "@/lib/orders";
 import { syncPayment } from "@/lib/payments";
@@ -74,6 +76,11 @@ export default async function OrderPage({
           {paymentStatusLabel[order.paymentStatus]} ·{" "}
           {paymentMethodLabel[order.paymentMethod]}
         </p>
+
+        {order.status !== "entregado" && order.status !== "cancelado" && (
+          <AutoRefresh />
+        )}
+        <OrderTracking order={order} />
 
         <div className="mt-6 border-t border-brand-yellow/10 pt-4">
           <h2 className="font-display font-bold text-brand-cream">
@@ -176,10 +183,10 @@ export default async function OrderPage({
             Avisar por WhatsApp
           </a>
           <Link
-            href="/productos"
+            href="/mis-pedidos"
             className="flex-1 rounded-full border border-brand-yellow/30 py-3 text-center font-display font-bold text-brand-cream hover:border-brand-yellow"
           >
-            Seguir comprando
+            Ver mis pedidos
           </Link>
         </div>
       </div>

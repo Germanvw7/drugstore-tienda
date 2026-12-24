@@ -8,6 +8,7 @@ import { formatCurrency, isWholesale, unitPriceFor } from "@/lib/price";
 import { formatQty, roundQty } from "@/lib/quantity";
 import { sectionLabel, sections } from "@/lib/sections";
 import { notifyStockChanged } from "@/lib/stock-events";
+import { matchesSearch } from "@/lib/search";
 import { StoreProduct, StockSection } from "@/types";
 
 // La cantidad es texto mientras se escribe, para poder borrar y tipear "0,5".
@@ -43,8 +44,7 @@ function ProductPicker({
   onAdd: (product: StoreProduct) => void;
 }) {
   const [search, setSearch] = useState("");
-  const term = search.trim().toLowerCase();
-  const visible = products.filter((p) => p.name.toLowerCase().includes(term));
+  const visible = products.filter((p) => matchesSearch(p.name, search));
 
   return (
     <section

@@ -58,7 +58,7 @@ export default function ProductCard({ product }: { product: Product }) {
   }
 
   return (
-    <div className="relative flex flex-col overflow-hidden rounded-2xl border border-brand-yellow/15 bg-brand-black-soft transition-shadow hover:border-brand-yellow/40 hover:shadow-[0_0_0_1px_var(--color-brand-yellow)]">
+    <div className="relative flex w-full flex-col overflow-hidden rounded-2xl border border-brand-yellow/15 bg-brand-black-soft transition-shadow hover:border-brand-yellow/40 hover:shadow-[0_0_0_1px_var(--color-brand-yellow)]">
       {showDiscount && (
         <span className="absolute left-2 top-2 z-10 rounded-full bg-brand-red px-2.5 py-1 text-xs font-extrabold text-white shadow">
           -{discountPercent}% OFF
@@ -69,7 +69,14 @@ export default function ProductCard({ product }: { product: Product }) {
           Sin stock
         </span>
       )}
-      <ProductImage product={product} className="aspect-square text-6xl" />
+      <div className="relative">
+        <ProductImage product={product} className="aspect-square text-6xl" />
+        {product.alcohol && (
+          <span className="absolute bottom-2 left-2 rounded-full bg-brand-ink px-2 py-1 text-xs font-extrabold text-white shadow">
+            +18
+          </span>
+        )}
+      </div>
 
       <div className="flex flex-1 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4">
         {category && (

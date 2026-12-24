@@ -58,5 +58,6 @@ export function parseProductInput(body: unknown): ProductInput | null {
     onSale: Boolean(b.onSale),
     originalPrice,
     active,
+    alcohol: Boolean(b.alcohol),
   };
 }

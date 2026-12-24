@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import ProductCard from "@/components/ProductCard";
 import { categories } from "@/data/categories";
+import { matchesSearch } from "@/lib/search";
 import { Product } from "@/types";
 
 export default function ProductsBrowser({
@@ -18,13 +19,17 @@ export default function ProductsBrowser({
   const [category, setCategory] = useState(initialCategory);
 
   const filtered = useMemo(() => {
-    return products.filter((p) => {
-      const matchesCategory = category === "todas" || p.category === category;
-      const matchesSearch = p.name
-        .toLowerCase()
-        .includes(search.trim().toLowerCase());
-      return matchesCategory && matchesSearch;
+    const inName = (p: Product) => matchesSearch(p.name, search);
+    const found = products.filter((p) => {
+      if (category !== "todas" && p.category !== category) return false;
+      const categoryName = categories.find((c) => c.slug === p.category)?.name;
+      return (
+        inName(p) ||
+        matchesSearch(`${p.name} ${p.description} ${categoryName}`, search)
+      );
     });
+    // Primero los que lo tienen en el nombre.
+    return [...found.filter(inName), ...found.filter((p) => !inName(p))];
   }, [products, category, search]);
 
   return (

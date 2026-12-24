@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { StoreId } from "@/data/stores";
 import { formatQty } from "@/lib/quantity";
+import { matchesSearch } from "@/lib/search";
 import { StoreProduct } from "@/types";
 
 const inputClass =
@@ -37,10 +38,9 @@ export default function PurchaseForm({
       p.stock < p.minStock &&
       !chosen.has(p.id)
   );
-  const term = search.trim().toLowerCase();
-  const matches = term
+  const matches = search.trim()
     ? products
-        .filter((p) => !chosen.has(p.id) && p.name.toLowerCase().includes(term))
+        .filter((p) => !chosen.has(p.id) && matchesSearch(p.name, search))
         .slice(0, 8)
     : [];
 
@@ -138,7 +138,7 @@ export default function PurchaseForm({
             className={inputClass}
           />
         </label>
-        {term && (
+        {search.trim() && (
           <ul className="mt-1 rounded-lg border border-brand-yellow/20">
             {matches.length === 0 ? (
               <li className="px-3 py-2 text-sm text-brand-cream/60">

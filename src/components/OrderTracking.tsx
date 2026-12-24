@@ -1,0 +1,65 @@
+import { AWAITING_PAYMENT, trackingLabel } from "@/lib/order-labels";
+import { Order } from "@/types";
+
+const STEPS = ["nuevo", "en_preparacion", "listo", "entregado"] as const;
+
+/** Los pasos del pedido, a medida que el local los marca. */
+export default function OrderTracking({ order }: { order: Order }) {
+  if (order.status === "cancelado") {
+    return (
+      <p className="mt-6 rounded-xl border border-brand-red/40 bg-brand-red/10 p-4 font-semibold text-brand-cream">
+        Este pedido se canceló. Si tenés dudas, escribinos por WhatsApp.
+      </p>
+    );
+  }
+
+  const current = STEPS.indexOf(order.status);
+  const awaitingPayment = trackingLabel(order) === AWAITING_PAYMENT;
+  return (
+    <ol aria-label="Seguimiento del pedido" className="mt-6">
+      {STEPS.map((status, i) => {
+        const reached = i <= current && !awaitingPayment;
+        return (
+          <li
+            key={status}
+            aria-current={i === current ? "step" : undefined}
+            className="relative flex items-center gap-3 pb-4 last:pb-0"
+          >
+            {i < STEPS.length - 1 && (
+              <span
+                aria-hidden="true"
+                className={`absolute left-[13px] top-7 h-[calc(100%-1.75rem)] w-0.5 ${
+                  i < current ? "bg-brand-yellow" : "bg-brand-cream/20"
+                }`}
+              />
+            )}
+            <span
+              aria-hidden="true"
+              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold ${
+                reached
+                  ? "border-brand-yellow bg-brand-yellow text-brand-ink"
+                  : "border-brand-cream/20"
+              }`}
+            >
+              {reached && "✓"}
+            </span>
+            <span
+              className={
+                i === current
+                  ? "font-display text-lg font-bold text-brand-cream"
+                  : reached
+                    ? "text-brand-cream/80"
+                    : "text-brand-cream/50"
+              }
+            >
+              {/* Pasado el primer paso, ya no importa si faltaba el pago. */}
+              {i < current && status === "nuevo"
+                ? "Recibido"
+                : trackingLabel({ ...order, status })}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

@@ -12,6 +12,7 @@ export default function CartDrawer() {
   const close = useCartStore((s) => s.close);
   const items = useCartStore((s) => s.items);
   const subtotal = useCartStore((s) => s.subtotal());
+  const notice = useCartStore((s) => s.notice);
   const mounted = useHydrated();
 
   useEffect(() => {
@@ -48,6 +49,14 @@ export default function CartDrawer() {
         </div>
 
         <div className="scrollbar-thin flex-1 overflow-y-auto px-4 py-4">
+          {notice && (
+            <p
+              role="status"
+              className="mb-4 rounded-lg bg-brand-yellow/10 px-3 py-2 text-sm text-brand-cream"
+            >
+              {notice}
+            </p>
+          )}
           {!mounted || items.length === 0 ? (
             <p className="mt-10 text-center text-brand-cream/60">
               Todavía no agregaste productos.

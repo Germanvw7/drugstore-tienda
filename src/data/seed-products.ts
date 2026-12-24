@@ -13,6 +13,7 @@ export type SeedProduct = {
   featured?: boolean;
   onSale?: boolean;
   originalPrice?: number;
+  alcohol?: boolean;
   since?: number; // versión del catálogo en que se agregó (ver products.ts)
 };
 
@@ -75,6 +76,7 @@ export const seedProducts: SeedProduct[] = [
     description: "Fernet Branca 750ml, Coca-Cola 2,25L y bolsa de hielo.",
     unit: "combo",
     retailPrice: 29500,
+    alcohol: true,
     featured: true,
   },
   {
@@ -85,6 +87,7 @@ export const seedProducts: SeedProduct[] = [
     description: "Manaos 3L, vino Viñas de Balbo y bolsa de hielo.",
     unit: "combo",
     retailPrice: 10500,
+    alcohol: true,
   },
   {
     slug: "leche-entera-apostoles-x12",

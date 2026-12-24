@@ -8,6 +8,7 @@ import StockActionForm, {
 import { categories } from "@/data/categories";
 import { StoreId } from "@/data/stores";
 import { formatQty } from "@/lib/quantity";
+import { matchesSearch } from "@/lib/search";
 import { StoreProduct } from "@/types";
 
 type Filter = "todos" | "sin_contar" | "bajos";
@@ -55,10 +56,9 @@ export default function StockTable({
 
   const uncounted = products.filter((p) => p.stock === null).length;
   const low = products.filter(isLow).length;
-  const term = search.trim().toLowerCase();
   const visible = products.filter(
     (p) =>
-      p.name.toLowerCase().includes(term) &&
+      matchesSearch(p.name, search) &&
       (filter === "todos" ||
         (filter === "sin_contar" ? p.stock === null : isLow(p)) ||
         // La fila abierta no desaparece mientras se está usando.

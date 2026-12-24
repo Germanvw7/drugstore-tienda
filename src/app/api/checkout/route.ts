@@ -32,6 +32,7 @@ type CheckoutBody = {
   paymentMethod: PaymentMethod;
   cashWith?: number;
   substitutionPolicy: SubstitutionPolicy;
+  adult?: boolean; // confirmó que es mayor de 18
   items: OrderItem[];
   total: number;
 };
@@ -86,6 +87,18 @@ export async function POST(req: NextRequest) {
       { status: 409 }
     );
   }
+  if (
+    body.adult !== true &&
+    body.items.some((i) => catalog.get(i.productId)!.alcohol)
+  ) {
+    return NextResponse.json(
+      {
+        error: "Tu pedido lleva alcohol: confirmá que sos mayor de 18 años.",
+        needsAdult: true,
+      },
+      { status: 400 }
+    );
+  }
   if (body.deliveryMethod === "envio" && !body.address?.trim()) {
     return NextResponse.json(
       { error: "Falta la dirección de entrega." },
@@ -121,6 +134,7 @@ export async function POST(req: NextRequest) {
       unitPrice,
       lineTotal: unitPrice * quantity,
       pricingMode: isWholesale(priced) ? "wholesale" : "retail",
+      alcohol: product.alcohol || undefined,
     };
   });
   const subtotal = items.reduce((sum, i) => sum + i.lineTotal, 0);

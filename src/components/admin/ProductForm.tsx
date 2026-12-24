@@ -35,6 +35,7 @@ export default function ProductForm({ product }: { product?: Product }) {
     product?.originalPrice !== undefined ? String(product.originalPrice) : ""
   );
   const [active, setActive] = useState(product?.active ?? true);
+  const [alcohol, setAlcohol] = useState(product?.alcohol ?? false);
   const [initialStock, setInitialStock] = useState<
     Partial<Record<StoreId, string>>
   >({});
@@ -83,6 +84,7 @@ export default function ProductForm({ product }: { product?: Product }) {
       onSale,
       originalPrice: originalPrice === "" ? undefined : Number(originalPrice),
       active,
+      alcohol,
       initialStock: isEdit
         ? undefined
         : stores.flatMap((s) =>
@@ -338,7 +340,7 @@ export default function ProductForm({ product }: { product?: Product }) {
         </div>
       </div>
 
-      <div className="flex gap-6">
+      <div className="flex flex-wrap gap-x-6 gap-y-3">
         <label className="flex items-center gap-2 text-sm text-brand-cream/80">
           <input
             type="checkbox"
@@ -356,6 +358,15 @@ export default function ProductForm({ product }: { product?: Product }) {
             className="h-4 w-4 accent-brand-yellow"
           />
           Visible en la tienda
+        </label>
+        <label className="flex items-center gap-2 text-sm text-brand-cream/80">
+          <input
+            type="checkbox"
+            checked={alcohol}
+            onChange={(e) => setAlcohol(e.target.checked)}
+            className="h-4 w-4 accent-brand-yellow"
+          />
+          Tiene alcohol (+18)
         </label>
       </div>
 

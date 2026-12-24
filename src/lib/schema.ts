@@ -4,7 +4,7 @@ import type { Db } from "@/lib/db";
 
 // Hay que subirla con cada cambio de tablas o de catálogo: mientras coincida
 // con la guardada en la base, no se vuelve a revisar nada.
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)`,
@@ -131,6 +131,7 @@ const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
   ["orders", "notifiedAt", "TEXT"],
   ["orders", "cashWith", "REAL"],
   ["stock_movements", "staffName", "TEXT"],
+  ["products", "alcohol", "INTEGER NOT NULL DEFAULT 0"],
 ];
 
 async function savedVersion(db: Db): Promise<number> {
@@ -161,6 +162,13 @@ async function addMissingColumns(db: Db) {
         ]);
       }
     }
+    if (column === "alcohol") {
+      for (const p of seedProducts.filter((p) => p.alcohol)) {
+        await db.run(`UPDATE products SET alcohol = 1 WHERE slug = ?`, [
+          p.slug,
+        ]);
+      }
+    }
   }
 }
 
@@ -178,10 +186,10 @@ async function seedCatalog(db: Db, version: number) {
       `INSERT INTO products (
       id, slug, name, category, description, unit, retailPrice,
       wholesalePrice, wholesaleMinQty, featured, onSale, originalPrice,
-      active, alertName, createdAt, updatedAt
+      active, alcohol, alertName, createdAt, updatedAt
     ) VALUES (@id, @slug, @name, @category, @description, @unit, @retailPrice,
       @wholesalePrice, @wholesaleMinQty, @featured, @onSale, @originalPrice,
-      @active, @alertName, @createdAt, @updatedAt)
+      @active, @alcohol, @alertName, @createdAt, @updatedAt)
     ON CONFLICT (slug) DO NOTHING`,
       {
         id: nanoid(10),
@@ -197,6 +205,7 @@ async function seedCatalog(db: Db, version: number) {
         onSale: p.onSale ? 1 : 0,
         originalPrice: p.originalPrice ?? null,
         active: p.retailPrice > 0 ? 1 : 0,
+        alcohol: p.alcohol ? 1 : 0,
         alertName: p.alertName ?? null,
         createdAt: now,
         updatedAt: now,

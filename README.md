@@ -34,6 +34,8 @@ Encargos se manejan por local, con un selector arriba. Desde ahí podés:
   **oferta** (con un precio anterior opcional para mostrar el descuento
   tachado). Los cambios se ven al instante en la tienda — no hace falta
   tocar código ni redeployar.
+- **Alcohol**: los productos marcados "Tiene alcohol (+18)" piden al cliente
+  confirmar que es mayor, y al empleado, que pida el DNI al entregar.
 - **Pedidos**: ver todos los pedidos que van entrando, con los datos del
   cliente y el detalle de la compra, y actualizar el estado de preparación
   (Nuevo → En preparación → Listo → Entregado) y el estado de pago

@@ -15,6 +15,7 @@ import { Product } from "@/types";
 const navLinks = [
   { href: "/", label: "Inicio" },
   { href: "/productos", label: "Productos" },
+  { href: "/mis-pedidos", label: "Mis pedidos" },
   { href: "/#mayoristas", label: "Mayoristas" },
   { href: "/#contacto", label: "Contacto" },
 ];

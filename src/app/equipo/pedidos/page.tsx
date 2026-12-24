@@ -1,5 +1,5 @@
 import Link from "next/link";
-import AutoRefresh from "@/components/equipo/AutoRefresh";
+import AutoRefresh from "@/components/AutoRefresh";
 import PaymentNotice from "@/components/equipo/PaymentNotice";
 import PushToggle from "@/components/equipo/PushToggle";
 import { formatDateTime } from "@/lib/business-day";

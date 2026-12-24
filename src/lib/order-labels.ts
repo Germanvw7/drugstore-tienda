@@ -1,3 +1,5 @@
+import { Order } from "@/types";
+
 export const paymentStatusLabel: Record<string, string> = {
   paid: "Pagado",
   pending: "Pendiente de pago",
@@ -43,3 +45,26 @@ export const substitutionPolicyShortLabel: Record<string, string> = {
   no_reemplazar: "No reemplazar",
   consultar: "Consultar por WhatsApp",
 };
+
+export const AWAITING_PAYMENT = "Falta confirmar el pago";
+
+/** Cómo le contamos al cliente en qué está su pedido. */
+export function trackingLabel(
+  order: Pick<
+    Order,
+    "status" | "deliveryMethod" | "paymentMethod" | "paymentStatus"
+  >
+): string {
+  if (order.status === "nuevo") {
+    const unpaid =
+      order.paymentMethod === "mercadopago" &&
+      (order.paymentStatus === "pending" || order.paymentStatus === "failed");
+    return unpaid ? AWAITING_PAYMENT : "Recibido";
+  }
+  if (order.status === "listo") {
+    return order.deliveryMethod === "retiro"
+      ? "Listo para retirar"
+      : "Listo para enviar";
+  }
+  return orderStatusLabel[order.status];
+}

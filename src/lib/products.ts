@@ -25,6 +25,7 @@ type ProductRow = {
   onSale: number;
   originalPrice: number | null;
   active: number;
+  alcohol: number;
   soldOutAt: string | null;
   alertName: string | null;
   photoVersion: string | null;
@@ -59,6 +60,7 @@ function rowToProduct(row: ProductRow): Product {
     onSale: Boolean(row.onSale),
     originalPrice: row.originalPrice ?? undefined,
     active: Boolean(row.active),
+    alcohol: Boolean(row.alcohol),
     soldOutAt: (row.soldOutAt ?? "").split(",").filter(isStoreId),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -163,10 +165,10 @@ export async function createProduct(input: ProductInput): Promise<Product> {
     `INSERT INTO products (
       id, slug, name, category, description, unit, retailPrice,
       wholesalePrice, wholesaleMinQty, featured, onSale, originalPrice,
-      active, createdAt, updatedAt
+      active, alcohol, createdAt, updatedAt
     ) VALUES (@id, @slug, @name, @category, @description, @unit, @retailPrice,
       @wholesalePrice, @wholesaleMinQty, @featured, @onSale, @originalPrice,
-      @active, @createdAt, @updatedAt)`,
+      @active, @alcohol, @createdAt, @updatedAt)`,
     {
       id,
       slug,
@@ -181,6 +183,7 @@ export async function createProduct(input: ProductInput): Promise<Product> {
       onSale: input.onSale ? 1 : 0,
       originalPrice: input.originalPrice ?? null,
       active: input.active ? 1 : 0,
+      alcohol: input.alcohol ? 1 : 0,
       createdAt: now,
       updatedAt: now,
     }
@@ -206,7 +209,7 @@ export async function updateProduct(
       slug = @slug, name = @name, category = @category, description = @description,
       unit = @unit, retailPrice = @retailPrice, wholesalePrice = @wholesalePrice,
       wholesaleMinQty = @wholesaleMinQty, featured = @featured, onSale = @onSale,
-      originalPrice = @originalPrice, active = @active, updatedAt = @updatedAt,
+      originalPrice = @originalPrice, active = @active, alcohol = @alcohol, updatedAt = @updatedAt,
       -- Si cambia el nombre, el plural del aviso de stock deja de corresponder.
       alertName = CASE WHEN name = @name THEN alertName ELSE NULL END
     WHERE id = @id`,
@@ -224,6 +227,7 @@ export async function updateProduct(
       onSale: input.onSale ? 1 : 0,
       originalPrice: input.originalPrice ?? null,
       active: input.active ? 1 : 0,
+      alcohol: input.alcohol ? 1 : 0,
       updatedAt: new Date().toISOString(),
     }
   );

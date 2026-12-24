@@ -25,6 +25,7 @@ function toStaffOrder(order: Order): StaffOrder {
     total: order.total - order.refundedAmount,
     preparedBy: order.preparedBy,
     cashWith: order.cashWith,
+    hasAlcohol: order.items.some((i) => i.alcohol),
     items: order.items.map((i) => ({
       productId: i.productId,
       name: i.name,

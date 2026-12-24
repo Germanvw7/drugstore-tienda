@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import AutoRefresh from "@/components/equipo/AutoRefresh";
+import AutoRefresh from "@/components/AutoRefresh";
 import OrderChecklist from "@/components/equipo/OrderChecklist";
 import PaymentNotice from "@/components/equipo/PaymentNotice";
 import { formatDateTime } from "@/lib/business-day";
@@ -32,6 +32,11 @@ export default async function StaffOrderPage({
       </p>
       <div className="mt-3 rounded-2xl border border-brand-yellow/15 bg-brand-black-soft p-4 text-sm">
         <PaymentNotice order={order} />
+        {order.hasAlcohol && (
+          <p className="mt-2 rounded-lg bg-brand-red/15 px-3 py-2 font-semibold text-brand-cream">
+            Lleva alcohol: pedí el DNI al entregar. Solo a mayores de 18 años.
+          </p>
+        )}
         <p className="mt-1 text-brand-cream/80">
           {deliveryLabel[order.deliveryMethod]}
           {order.address && `: ${order.address}`}

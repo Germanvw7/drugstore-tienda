@@ -23,6 +23,7 @@ export type Product = {
   onSale: boolean;
   originalPrice?: number; // precio "antes de la oferta", para mostrar el descuento
   active: boolean;
+  alcohol: boolean; // solo para mayores de 18
   soldOutAt: StoreId[]; // locales donde se agotó; "sin contar" no es agotado
   createdAt: string;
   updatedAt: string;
@@ -109,6 +110,7 @@ export type ProductInput = {
   onSale: boolean;
   originalPrice?: number;
   active: boolean;
+  alcohol: boolean;
 };
 
 export type CartItem = {
@@ -119,6 +121,7 @@ export type CartItem = {
   unitPriceRetail: number;
   unitPriceWholesale?: number;
   wholesaleMinQty?: number;
+  alcohol?: boolean; // los carritos viejos no lo tienen
   quantity: number;
 };
 
@@ -142,6 +145,7 @@ export type OrderItem = {
   lineTotal: number;
   pricingMode: "retail" | "wholesale";
   refunded?: boolean;
+  alcohol?: boolean;
 };
 
 export type OrderRefund = {
@@ -223,6 +227,7 @@ export type StaffOrder = Pick<
   | "cashWith"
 > & {
   total: number; // lo que hay que cobrar si no está pago
+  hasAlcohol: boolean;
   items: {
     productId: string;
     name: string;

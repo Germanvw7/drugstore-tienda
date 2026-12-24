@@ -12,6 +12,7 @@ import {
   unitPriceFor,
 } from "@/lib/price";
 import { stores, storeAddress } from "@/data/stores";
+import { Customer, useMyOrders } from "@/lib/my-orders";
 import { useShop } from "@/lib/shop-store";
 import { storeInfo } from "@/data/store-info";
 import { DeliveryMethod, PaymentMethod, SubstitutionPolicy } from "@/types";
@@ -20,22 +21,30 @@ import { useHydrated } from "@/lib/use-hydrated";
 export default function CheckoutPage() {
   const router = useRouter();
   const items = useCartStore((s) => s.items);
-  const subtotal = useCartStore((s) => s.subtotal());
+  // De los mismos productos que se muestran: si no, al abrir la página con el
+  // carrito guardado, el servidor y el teléfono muestran totales distintos.
+  const subtotal = items.reduce((sum, i) => sum + lineTotalFor(i), 0);
   const clear = useCartStore((s) => s.clear);
   const mounted = useHydrated();
   const { storeId, setStoreId } = useShop();
 
-  const [customerName, setCustomerName] = useState("");
-  const [customerPhone, setCustomerPhone] = useState("");
-  const [customerEmail, setCustomerEmail] = useState("");
+  // Lo que no tocó se completa con los datos de su último pedido.
+  const { customer: saved, remember } = useMyOrders();
+  const [draft, setDraft] = useState<Partial<Customer>>({});
+  const { name, phone, email, address } = { ...saved, ...draft };
+  const edit = (field: keyof Customer) => (e: { target: { value: string } }) =>
+    setDraft((d) => ({ ...d, [field]: e.target.value }));
   const [deliveryMethod, setDeliveryMethod] =
     useState<DeliveryMethod>("retiro");
-  const [address, setAddress] = useState("");
   const [notes, setNotes] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("efectivo");
   const [cash, setCash] = useState<CashDraft>("");
   const [substitutionPolicy, setSubstitutionPolicy] =
     useState<SubstitutionPolicy>("consultar");
+  const [adult, setAdult] = useState(false);
+  // El servidor también lo pide, por si el carrito es viejo.
+  const [adultAsked, setAdultAsked] = useState(false);
+  const needsAdult = adultAsked || items.some((i) => i.alcohol);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -61,6 +70,11 @@ export default function CheckoutPage() {
       return;
     }
 
+    if (needsAdult && !adult) {
+      setError("Confirmá que sos mayor de 18 años para llevar alcohol.");
+      return;
+    }
+
     const cashWith =
       paymentMethod === "efectivo" ? cashAmount(cash, total) : undefined;
     if (cashWith === null) {
@@ -79,15 +93,16 @@ export default function CheckoutPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           storeId,
-          customerName,
-          customerPhone,
-          customerEmail: customerEmail || undefined,
+          customerName: name,
+          customerPhone: phone,
+          customerEmail: email || undefined,
           deliveryMethod,
           address: deliveryMethod === "envio" ? address : undefined,
           notes: notes || undefined,
           paymentMethod,
           cashWith,
           substitutionPolicy,
+          adult,
           items: items.map((item) => ({
             productId: item.productId,
             name: item.name,
@@ -104,10 +119,25 @@ export default function CheckoutPage() {
 
       if (!res.ok) {
         const data = await res.json().catch(() => null);
+        if (data?.needsAdult) setAdultAsked(true);
         throw new Error(data?.error ?? "No se pudo crear el pedido.");
       }
 
       const data = await res.json();
+      remember(
+        {
+          id: data.orderId,
+          createdAt: new Date().toISOString(),
+          storeId,
+          total,
+          items: items.map(({ productId, name, quantity }) => ({
+            productId,
+            name,
+            quantity,
+          })),
+        },
+        { name, phone, email, address }
+      );
       clear();
 
       if (data.redirectUrl) {
@@ -156,23 +186,26 @@ export default function CheckoutPage() {
               <input
                 required
                 placeholder="Nombre y apellido"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
+                autoComplete="name"
+                value={name}
+                onChange={edit("name")}
                 className="rounded-lg border border-brand-yellow/20 bg-brand-black-soft px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none sm:col-span-2"
               />
               <input
                 required
                 type="tel"
                 placeholder="Teléfono / WhatsApp"
-                value={customerPhone}
-                onChange={(e) => setCustomerPhone(e.target.value)}
+                autoComplete="tel"
+                value={phone}
+                onChange={edit("phone")}
                 className="rounded-lg border border-brand-yellow/20 bg-brand-black-soft px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none"
               />
               <input
                 type="email"
                 placeholder="Email (opcional)"
-                value={customerEmail}
-                onChange={(e) => setCustomerEmail(e.target.value)}
+                autoComplete="email"
+                value={email}
+                onChange={edit("email")}
                 className="rounded-lg border border-brand-yellow/20 bg-brand-black-soft px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none"
               />
             </div>
@@ -251,8 +284,9 @@ export default function CheckoutPage() {
               <input
                 required
                 placeholder="Dirección completa"
+                autoComplete="street-address"
                 value={address}
-                onChange={(e) => setAddress(e.target.value)}
+                onChange={edit("address")}
                 className="mt-3 w-full rounded-lg border border-brand-yellow/20 bg-brand-black-soft px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none"
               />
             )}
@@ -352,6 +386,27 @@ export default function CheckoutPage() {
             rows={3}
             className="rounded-lg border border-brand-yellow/20 bg-brand-black-soft px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none"
           />
+
+          {needsAdult && (
+            <div className="rounded-lg border border-brand-red/40 bg-brand-red/10 p-4">
+              <label className="flex items-start gap-3 font-semibold text-brand-cream">
+                <input
+                  type="checkbox"
+                  checked={adult}
+                  onChange={(e) => {
+                    setAdult(e.target.checked);
+                    setError(null);
+                  }}
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-brand-red"
+                />
+                Soy mayor de 18 años y voy a mostrar el DNI al recibir el
+                pedido.
+              </label>
+              <p className="mt-2 text-xs text-brand-cream/70">
+                Beber con moderación. Prohibida su venta a menores de 18 años.
+              </p>
+            </div>
+          )}
 
           {error && <p className="text-sm text-brand-red">{error}</p>}
 

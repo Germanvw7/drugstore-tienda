@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CardIcon, DeliveryIcon, ShopIcon } from "@/components/icons";
+import BuyAgain from "@/components/BuyAgain";
 import ProductCard from "@/components/ProductCard";
 import { listActiveProducts, listOnSaleProducts } from "@/lib/products";
 import { categories } from "@/data/categories";
@@ -37,6 +38,8 @@ export default async function Home() {
           </Link>
         </div>
       </section>
+
+      <BuyAgain products={products} />
 
       <section className="mx-auto w-full max-w-6xl px-4 pb-2 pt-6">
         <h2 className="font-display text-xl font-bold text-brand-cream md:text-2xl">

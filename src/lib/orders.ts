@@ -198,6 +198,15 @@ export async function getOrder(id: string): Promise<Order | undefined> {
   return row ? rowToOrder(row) : undefined;
 }
 
+export async function listOrdersByIds(ids: string[]): Promise<Order[]> {
+  if (ids.length === 0) return [];
+  const rows = (await db.all(
+    `SELECT * FROM orders WHERE id IN (${ids.map(() => "?").join(", ")})`,
+    ids
+  )) as RawOrderRow[];
+  return rows.map(rowToOrder);
+}
+
 export async function listOrders(): Promise<Order[]> {
   const rows = (await db.all(
     `SELECT * FROM orders ORDER BY createdAt DESC`
