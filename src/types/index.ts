@@ -181,6 +181,7 @@ export type Order = {
   refundedAmount: number;
   preparation: Record<string, PreparationMark>; // por productId
   preparedBy?: string; // empleado que lo armó
+  cashWith?: number; // en efectivo: con cuánto paga
 };
 
 export type PurchaseItem = {
@@ -219,6 +220,7 @@ export type StaffOrder = Pick<
   | "paymentMethod"
   | "paymentStatus"
   | "preparedBy"
+  | "cashWith"
 > & {
   total: number; // lo que hay que cobrar si no está pago
   items: {

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Order } from "@/types";
-import { formatCurrency } from "@/lib/price";
+import { cashSummary, formatCurrency } from "@/lib/price";
 import { paymentMethodLabel } from "@/lib/order-labels";
 
 export default function AdminOrderItemsCard({ order }: { order: Order }) {
@@ -153,6 +153,9 @@ export default function AdminOrderItemsCard({ order }: { order: Order }) {
         <p className="pt-2 text-xs text-brand-cream/50">
           Pago: {paymentMethodLabel[order.paymentMethod]}
         </p>
+        {order.paymentMethod === "efectivo" && (
+          <p className="font-semibold text-brand-cream">{cashSummary(order)}</p>
+        )}
       </div>
     </div>
   );

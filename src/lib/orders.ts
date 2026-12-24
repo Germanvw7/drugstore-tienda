@@ -22,6 +22,7 @@ type CreateOrderInput = {
   address?: string;
   notes?: string;
   paymentMethod: PaymentMethod;
+  cashWith?: number;
   substitutionPolicy: SubstitutionPolicy;
   items: OrderItem[];
   subtotal: number;
@@ -51,11 +52,11 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
       id, createdAt, customerName, customerPhone, customerEmail,
       deliveryMethod, address, notes, paymentMethod, paymentStatus, status,
       substitutionPolicy, itemsJson, subtotal, deliveryFee, total,
-      mpPreferenceId, mpPaymentId, refundsJson, refundedAmount, storeId
+      mpPreferenceId, mpPaymentId, refundsJson, refundedAmount, storeId, cashWith
     ) VALUES (@id, @createdAt, @customerName, @customerPhone, @customerEmail,
       @deliveryMethod, @address, @notes, @paymentMethod, @paymentStatus, @status,
       @substitutionPolicy, @itemsJson, @subtotal, @deliveryFee, @total,
-      @mpPreferenceId, @mpPaymentId, @refundsJson, @refundedAmount, @storeId)`,
+      @mpPreferenceId, @mpPaymentId, @refundsJson, @refundedAmount, @storeId, @cashWith)`,
       {
         id: order.id,
         createdAt: order.createdAt,
@@ -75,6 +76,7 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
         address: order.address ?? null,
         notes: order.notes ?? null,
         itemsJson: JSON.stringify(order.items),
+        cashWith: order.cashWith ?? null,
         mpPreferenceId: null,
         mpPaymentId: null,
         refundsJson: JSON.stringify(order.refunds),
@@ -227,6 +229,7 @@ type RawOrderRow = {
   refundedAmount: number;
   preparationJson: string;
   preparedBy: string | null;
+  cashWith: number | null;
 };
 
 function rowToOrder(row: RawOrderRow): Order {
@@ -254,5 +257,6 @@ function rowToOrder(row: RawOrderRow): Order {
     refundedAmount: row.refundedAmount,
     preparation: JSON.parse(row.preparationJson),
     preparedBy: row.preparedBy ?? undefined,
+    cashWith: row.cashWith ?? undefined,
   };
 }

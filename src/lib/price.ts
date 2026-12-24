@@ -8,6 +8,19 @@ export function formatCurrency(amount: number): string {
   }).format(amount);
 }
 
+/** Con cuánto paga en efectivo y el vuelto, descontando lo reintegrado. */
+export function cashSummary(order: {
+  total: number;
+  refundedAmount?: number;
+  cashWith?: number;
+}): string {
+  if (order.cashWith === undefined) return "No dijo con cuánto paga";
+  const change = order.cashWith - (order.total - (order.refundedAmount ?? 0));
+  return change < 1
+    ? "Paga justo"
+    : `Paga con ${formatCurrency(order.cashWith)} · Vuelto: ${formatCurrency(change)}`;
+}
+
 export function isWholesale(
   item: Pick<CartItem, "quantity" | "wholesaleMinQty" | "unitPriceWholesale">
 ): boolean {

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOrder } from "@/lib/orders";
 import { syncPayment } from "@/lib/payments";
-import { formatCurrency } from "@/lib/price";
+import { cashSummary, formatCurrency } from "@/lib/price";
 import { storeAddress } from "@/data/stores";
 import { storeInfo } from "@/data/store-info";
 import { substitutionPolicyLabel } from "@/lib/order-labels";
@@ -137,6 +137,9 @@ export default async function OrderPage({
               <span>Total</span>
               <span>{formatCurrency(order.total)}</span>
             </div>
+            {order.cashWith !== undefined && (
+              <p className="text-brand-cream/80">{cashSummary(order)}</p>
+            )}
             {order.refundedAmount > 0 && (
               <>
                 <div className="flex justify-between text-green-400 light:text-green-700">

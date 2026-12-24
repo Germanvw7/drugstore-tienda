@@ -30,6 +30,7 @@ type CheckoutBody = {
   address?: string;
   notes?: string;
   paymentMethod: PaymentMethod;
+  cashWith?: number;
   substitutionPolicy: SubstitutionPolicy;
   items: OrderItem[];
   total: number;
@@ -145,6 +146,24 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const cashWith =
+    body.paymentMethod === "efectivo"
+      ? (body.cashWith ?? undefined)
+      : undefined;
+  if (
+    cashWith !== undefined &&
+    !(
+      typeof cashWith === "number" &&
+      cashWith >= total - 1 &&
+      cashWith < 100_000_000
+    )
+  ) {
+    return NextResponse.json(
+      { error: "Revisá con cuánto vas a pagar: tiene que cubrir el total." },
+      { status: 400 }
+    );
+  }
+
   let order: Order;
   try {
     order = await createOrder({
@@ -156,6 +175,7 @@ export async function POST(req: NextRequest) {
       address: body.address?.trim(),
       notes: body.notes?.trim(),
       paymentMethod: body.paymentMethod,
+      cashWith,
       substitutionPolicy: body.substitutionPolicy,
       items,
       subtotal,

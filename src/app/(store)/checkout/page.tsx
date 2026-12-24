@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import CashField, { CashDraft, cashAmount } from "@/components/CashField";
 import { useCartStore } from "@/lib/cart-store";
 import {
   formatCurrency,
@@ -32,6 +33,7 @@ export default function CheckoutPage() {
   const [address, setAddress] = useState("");
   const [notes, setNotes] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("efectivo");
+  const [cash, setCash] = useState<CashDraft>("");
   const [substitutionPolicy, setSubstitutionPolicy] =
     useState<SubstitutionPolicy>("consultar");
   const [submitting, setSubmitting] = useState(false);
@@ -59,6 +61,17 @@ export default function CheckoutPage() {
       return;
     }
 
+    const cashWith =
+      paymentMethod === "efectivo" ? cashAmount(cash, total) : undefined;
+    if (cashWith === null) {
+      setError(
+        cash === ""
+          ? "Decinos con cuánto vas a pagar, así te llevamos el vuelto."
+          : "Lo que vas a pagar no alcanza para el total."
+      );
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await fetch("/api/checkout", {
@@ -73,6 +86,7 @@ export default function CheckoutPage() {
           address: deliveryMethod === "envio" ? address : undefined,
           notes: notes || undefined,
           paymentMethod,
+          cashWith,
           substitutionPolicy,
           items: items.map((item) => ({
             productId: item.productId,
@@ -268,11 +282,12 @@ export default function CheckoutPage() {
                 </button>
               ))}
             </div>
-            {paymentMethod !== "mercadopago" && (
+            {paymentMethod === "efectivo" && (
+              <CashField value={cash} onChange={setCash} total={total} />
+            )}
+            {paymentMethod === "transferencia" && (
               <p className="mt-2 text-xs text-brand-cream/50">
-                Coordinamos el pago por{" "}
-                {paymentMethod === "efectivo" ? "efectivo" : "transferencia"} al
-                confirmar el pedido.
+                Coordinamos la transferencia al confirmar el pedido.
               </p>
             )}
           </div>

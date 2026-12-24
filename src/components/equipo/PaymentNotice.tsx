@@ -1,4 +1,4 @@
-import { formatCurrency } from "@/lib/price";
+import { cashSummary, formatCurrency } from "@/lib/price";
 import { StaffOrder } from "@/types";
 
 /** Si ya está pago, si hay que cobrar o si conviene esperar. */
@@ -24,11 +24,17 @@ export default function PaymentNotice({ order }: { order: StaffOrder }) {
       </p>
     );
   }
+  if (order.paymentMethod === "efectivo") {
+    return (
+      <p className="font-semibold text-brand-yellow">
+        Cobrar {formatCurrency(order.total)} en efectivo
+        <span className="block text-brand-cream">{cashSummary(order)}</span>
+      </p>
+    );
+  }
   return (
     <p className="font-semibold text-brand-yellow">
-      {order.paymentMethod === "efectivo"
-        ? `Cobrar ${formatCurrency(order.total)} en efectivo`
-        : `Transferencia de ${formatCurrency(order.total)}: confirmá que llegó`}
+      Transferencia de {formatCurrency(order.total)}: confirmá que llegó
     </p>
   );
 }
