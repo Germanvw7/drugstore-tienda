@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 
-function Icon({ children }: { children: ReactNode }) {
+function Icon({ children, filled }: { children: ReactNode; filled?: boolean }) {
   return (
     <svg
       viewBox="0 0 24 24"
       width="1.35em"
       height="1.35em"
-      fill="none"
+      fill={filled ? "currentColor" : "none"}
       stroke="currentColor"
       strokeWidth="2"
       strokeLinecap="round"
@@ -91,5 +91,11 @@ export const ChatIcon = () => (
   <Icon>
     <path d="M12 3.5a8.5 8.5 0 0 0-7.3 12.8L3.5 20.5l4.3-1.1A8.5 8.5 0 1 0 12 3.5Z" />
     <path d="M8.5 12h.01M12 12h.01M15.5 12h.01" />
+  </Icon>
+);
+
+export const HeartIcon = ({ filled }: { filled?: boolean }) => (
+  <Icon filled={filled}>
+    <path d="M12 20.5S3.5 15.4 3.5 9.3A4.6 4.6 0 0 1 12 6.9a4.6 4.6 0 0 1 8.5 2.4c0 6.1-8.5 11.2-8.5 11.2Z" />
   </Icon>
 );

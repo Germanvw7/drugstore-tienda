@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { categories } from "@/data/categories";
+import { storeInfo } from "@/data/store-info";
+import { businessDay } from "@/lib/business-day";
 import { formatCurrency, priceLine } from "@/lib/price";
 import { countLabel } from "@/lib/quantity";
 import { matchesSearch } from "@/lib/search";
@@ -39,6 +41,9 @@ export default function OfferForm({
     typeof offer?.promo === "number" ? String(offer.promo) : ""
   );
   const [chosen, setChosen] = useState(() => new Set(offer?.productIds));
+  const [startsOn, setStartsOn] = useState(offer?.startsOn ?? "");
+  const [endsOn, setEndsOn] = useState(offer?.endsOn ?? "");
+  const today = businessDay();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [saving, setSaving] = useState(false);
@@ -87,7 +92,12 @@ export default function OfferForm({
       await send(
         offer ? `/api/admin/offers/${offer.id}` : "/api/admin/offers",
         offer ? "PATCH" : "POST",
-        { promo, productIds: [...chosen] }
+        {
+          promo,
+          productIds: [...chosen],
+          startsOn: startsOn || undefined,
+          endsOn: endsOn || undefined,
+        }
       );
       router.refresh();
       onDone();
@@ -148,6 +158,35 @@ export default function OfferForm({
             : "Cada 2 unidades iguales, se cobra 1."}
         </p>
       )}
+
+      <h2 className="mt-6 font-display text-lg font-bold text-brand-cream">
+        ¿Qué días?
+      </h2>
+      <div className="mt-2 grid gap-3 sm:grid-cols-2">
+        <label className="text-sm text-brand-cream/80">
+          Desde
+          <input
+            type="date"
+            value={startsOn}
+            onChange={(e) => setStartsOn(e.target.value)}
+            className={`${fieldClass} mt-1 block w-full scheme-dark light:scheme-light`}
+          />
+        </label>
+        <label className="text-sm text-brand-cream/80">
+          Hasta (ese día incluido)
+          <input
+            type="date"
+            min={startsOn > today ? startsOn : today}
+            value={endsOn}
+            onChange={(e) => setEndsOn(e.target.value)}
+            className={`${fieldClass} mt-1 block w-full scheme-dark light:scheme-light`}
+          />
+        </label>
+      </div>
+      <p className="mt-2 text-xs text-brand-cream/60">
+        Podés dejarlas vacías: empieza ahora y sigue hasta que la apagues.
+        Cambia de día a las {storeInfo.dayStartsAtHour} de la mañana.
+      </p>
 
       <h2 className="mt-6 font-display text-lg font-bold text-brand-cream">
         ¿En qué productos?

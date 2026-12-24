@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { storeAddress, stores } from "@/data/stores";
 import { formatDateTime } from "@/lib/business-day";
 import { useCartStore } from "@/lib/cart-store";
+import { useFavorites } from "@/lib/favorites";
 import { SavedOrder, useMyOrders } from "@/lib/my-orders";
 import { formatCurrency } from "@/lib/price";
 import { isSoldOut, useShop } from "@/lib/shop-store";
@@ -13,6 +14,7 @@ import { Product } from "@/types";
 /** Pedidos hechos desde este teléfono, con su estado de ahora. */
 export default function MyOrders({ products }: { products: Product[] }) {
   const { orders, forget, hydrated } = useMyOrders();
+  const { clear: clearFavorites } = useFavorites();
   const { storeId, setStoreId } = useShop();
   const addAgain = useCartStore((s) => s.addAgain);
   const [status, setStatus] = useState<Record<string, string>>({});
@@ -116,11 +118,15 @@ export default function MyOrders({ products }: { products: Product[] }) {
         <p>Esta lista y tus datos se guardan solo en este teléfono.</p>
         <button
           type="button"
-          onClick={() => (confirming ? forget() : setConfirming(true))}
+          onClick={() => {
+            if (!confirming) return setConfirming(true);
+            forget();
+            clearFavorites();
+          }}
           className="mt-2 font-semibold text-brand-red"
         >
           {confirming
-            ? "Sí, borrar mis pedidos y mis datos de este teléfono"
+            ? "Sí, borrar mis pedidos, favoritos y datos de este teléfono"
             : "Borrar mis datos"}
         </button>
       </div>

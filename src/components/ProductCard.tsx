@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import AddToCart from "@/components/AddToCart";
+import FavoriteButton from "@/components/FavoriteButton";
 import ProductImage from "@/components/ProductImage";
 import { categories } from "@/data/categories";
 import { stores } from "@/data/stores";
@@ -29,14 +30,19 @@ export default function ProductCard({ product }: { product: Product }) {
         </span>
       )}
       {/* El nombre ya es un enlace: este no se repite al leer la página. */}
-      <Link href={href} tabIndex={-1} aria-hidden="true" className="relative">
-        <ProductImage product={product} className="aspect-square text-6xl" />
-        {product.alcohol && (
-          <span className="absolute bottom-2 left-2 rounded-full bg-brand-ink px-2 py-1 text-xs font-extrabold text-white shadow">
-            +18
-          </span>
-        )}
-      </Link>
+      <div className="relative">
+        <Link href={href} tabIndex={-1} aria-hidden="true">
+          <ProductImage product={product} className="aspect-square text-6xl" />
+          {product.alcohol && (
+            <span className="absolute bottom-2 left-2 rounded-full bg-brand-ink px-2 py-1 text-xs font-extrabold text-white shadow">
+              +18
+            </span>
+          )}
+        </Link>
+        <div className="absolute bottom-2 right-2">
+          <FavoriteButton product={product} />
+        </div>
+      </div>
 
       <div className="flex flex-1 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4">
         {category && (

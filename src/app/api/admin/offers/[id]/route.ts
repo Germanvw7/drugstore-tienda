@@ -20,7 +20,7 @@ export async function PATCH(req: NextRequest, { params }: Context) {
       const input = parseOfferInput(body);
       if (!input) {
         return NextResponse.json(
-          { error: "Elegí el tipo de oferta y al menos un producto." },
+          { error: "Revisá el tipo de oferta, los productos y las fechas." },
           { status: 400 }
         );
       }

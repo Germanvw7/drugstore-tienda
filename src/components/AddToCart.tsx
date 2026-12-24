@@ -3,6 +3,7 @@
 import { useState } from "react";
 import QuantityStepper from "@/components/QuantityStepper";
 import { stores } from "@/data/stores";
+import { formatShortDay } from "@/lib/business-day";
 import { useCartStore } from "@/lib/cart-store";
 import {
   formatCurrency,
@@ -80,6 +81,11 @@ export default function AddToCart({
             {product.promo === "3x2"
               ? "Llevás 3 y pagás 2"
               : "Llevás 2 y pagás 1"}
+          </p>
+        )}
+        {product.promoUntil && (
+          <p className="text-xs text-brand-cream/70">
+            Hasta el {formatShortDay(product.promoUntil)}
           </p>
         )}
         {product.wholesalePrice && product.wholesaleMinQty && (

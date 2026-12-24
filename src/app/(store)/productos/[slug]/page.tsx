@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import AddToCart from "@/components/AddToCart";
+import FavoriteButton from "@/components/FavoriteButton";
 import ProductCard from "@/components/ProductCard";
 import ProductImage from "@/components/ProductImage";
 import ShareButton from "@/components/ShareButton";
@@ -69,6 +70,9 @@ export default async function ProductPage({ params }: Props) {
             product={product}
             className="aspect-[4/3] rounded-3xl text-9xl md:aspect-square"
           />
+          <div className="absolute bottom-3 right-3">
+            <FavoriteButton product={product} />
+          </div>
           {label && (
             <span className="absolute left-3 top-3 rounded-full bg-brand-red px-3 py-1.5 text-sm font-extrabold text-white shadow">
               {label}

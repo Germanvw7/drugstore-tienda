@@ -1,5 +1,6 @@
 import { nanoid } from "nanoid";
 import { db, transaction } from "@/lib/db";
+import { businessDay } from "@/lib/business-day";
 import { slugify } from "@/lib/slug";
 import { isStoreId, StoreId } from "@/data/stores";
 import { sectionOf } from "@/lib/sections";
@@ -28,6 +29,7 @@ type ProductRow = {
   alcohol: number;
   soldOutAt: string | null;
   promo: Product["promo"] | null;
+  promoUntil: string | null;
   alertName: string | null;
   photoVersion: string | null;
   unitsPerBox: number | null;
@@ -35,17 +37,25 @@ type ProductRow = {
   updatedAt: string;
 };
 
-// Suma a cada producto en qué locales está agotado y su oferta prendida.
-const SELECT_PRODUCTS = `
-  SELECT products.*, (
-    SELECT GROUP_CONCAT(storeId) FROM product_stock
-    WHERE productId = products.id AND stock <= 0
-  ) AS soldOutAt, (
-    SELECT COALESCE(o.percent, o.kind) FROM offer_products op
+// Suma a cada producto en qué locales está agotado y su oferta de hoy.
+function selectProducts(): string {
+  const today = `'${businessDay()}'`;
+  const offer = (column: string) => `(
+    SELECT ${column} FROM offer_products op
     JOIN offers o ON o.id = op.offerId AND o.active = 1
+      AND COALESCE(o.startsOn, ${today}) <= ${today}
+      AND COALESCE(o.endsOn, ${today}) >= ${today}
     WHERE op.productId = products.id
-  ) AS promo
-  FROM products`;
+  )`;
+  return `
+    SELECT products.*, (
+      SELECT GROUP_CONCAT(storeId) FROM product_stock
+      WHERE productId = products.id AND stock <= 0
+    ) AS soldOutAt,
+    ${offer("COALESCE(o.percent, o.kind)")} AS promo,
+    ${offer("o.endsOn")} AS promoUntil
+    FROM products`;
+}
 
 function rowToProduct(row: ProductRow): Product {
   return {
@@ -65,6 +75,7 @@ function rowToProduct(row: ProductRow): Product {
     onSale: Boolean(row.onSale),
     originalPrice: row.originalPrice ?? undefined,
     promo: row.promo ?? undefined,
+    promoUntil: row.promoUntil ?? undefined,
     active: Boolean(row.active),
     alcohol: Boolean(row.alcohol),
     soldOutAt: (row.soldOutAt ?? "").split(",").filter(isStoreId),
@@ -98,14 +109,14 @@ async function uniqueSlug(base: string): Promise<string> {
 
 export async function listProducts(): Promise<Product[]> {
   const rows = (await db.all(
-    `${SELECT_PRODUCTS} ORDER BY createdAt DESC`
+    `${selectProducts()} ORDER BY createdAt DESC`
   )) as ProductRow[];
   return rows.map(rowToProduct);
 }
 
 export async function listActiveProducts(): Promise<Product[]> {
   const rows = (await db.all(
-    `${SELECT_PRODUCTS} WHERE active = 1 ORDER BY createdAt DESC`
+    `${selectProducts()} WHERE active = 1 ORDER BY createdAt DESC`
   )) as ProductRow[];
   return rows.map(rowToProduct);
 }
@@ -122,7 +133,7 @@ export async function listStoreProducts(
   storeId: StoreId
 ): Promise<StoreProduct[]> {
   const rows = (await db.all(
-    `${SELECT_PRODUCTS} ORDER BY name COLLATE NOCASE`
+    `${selectProducts()} ORDER BY name COLLATE NOCASE`
   )) as ProductRow[];
   const stock = (await db.all(
     `SELECT productId, stock, minStock FROM product_stock WHERE storeId = ?`,
@@ -143,14 +154,14 @@ export async function listStoreProducts(
 export async function getAdminProduct(
   id: string
 ): Promise<AdminProduct | undefined> {
-  const row = (await db.get(`${SELECT_PRODUCTS} WHERE id = ?`, [id])) as
+  const row = (await db.get(`${selectProducts()} WHERE id = ?`, [id])) as
     | ProductRow
     | undefined;
   return row ? rowToAdminProduct(row) : undefined;
 }
 
 export async function getProductById(id: string): Promise<Product | undefined> {
-  const row = (await db.get(`${SELECT_PRODUCTS} WHERE id = ?`, [id])) as
+  const row = (await db.get(`${selectProducts()} WHERE id = ?`, [id])) as
     | ProductRow
     | undefined;
   return row ? rowToProduct(row) : undefined;
@@ -161,7 +172,7 @@ export async function getActiveProduct(
   slug: string
 ): Promise<Product | undefined> {
   const row = await db.get<ProductRow>(
-    `${SELECT_PRODUCTS} WHERE slug = ? AND active = 1`,
+    `${selectProducts()} WHERE slug = ? AND active = 1`,
     [slug]
   );
   return row ? rowToProduct(row) : undefined;

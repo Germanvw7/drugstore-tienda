@@ -3,12 +3,24 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import OfferForm from "@/components/admin/OfferForm";
+import { businessDay, formatShortDay } from "@/lib/business-day";
 import { promoLabel } from "@/lib/price";
 import { countLabel } from "@/lib/quantity";
 import { send } from "@/lib/send";
 import { Offer, Product } from "@/types";
 
 const MAX_NAMES = 4;
+
+/** Cuándo vale una oferta con fechas; null si no tiene. */
+function datesNote({ startsOn, endsOn }: Offer): string | null {
+  const today = businessDay();
+  if (endsOn && endsOn < today) return `Terminó el ${formatShortDay(endsOn)}`;
+  const until = endsOn ? `hasta el ${formatShortDay(endsOn)}` : "";
+  if (startsOn && startsOn > today) {
+    return `Empieza el ${formatShortDay(startsOn)}${until && `, ${until}`}`;
+  }
+  return until ? `Vale ${until}` : null;
+}
 
 export default function OfferManager({
   offers,
@@ -111,6 +123,11 @@ export default function OfferManager({
                     {offer.active ? "Prendida" : "Apagada"}
                   </button>
                 </div>
+                {datesNote(offer) && (
+                  <p className="mt-1 text-sm font-semibold text-brand-yellow">
+                    {datesNote(offer)}
+                  </p>
+                )}
                 <p className="mt-2 text-sm text-brand-cream/80">
                   {countLabel(names.length, "producto")}
                   {names.length > 0 &&

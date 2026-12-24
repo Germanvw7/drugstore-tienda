@@ -21,7 +21,12 @@ export type Schedules = Record<StoreId, Schedule>;
 /** Oferta de un producto; un número es el porcentaje de descuento. */
 export type Promo = "3x2" | "2x1" | number;
 
-export type OfferInput = { promo: Promo; productIds: string[] };
+export type OfferInput = {
+  promo: Promo;
+  productIds: string[];
+  startsOn?: string; // primera jornada; sin fecha, desde ya
+  endsOn?: string; // última jornada, incluida; sin fecha, hasta apagarla
+};
 
 export type Offer = OfferInput & { id: string; active: boolean };
 
@@ -41,7 +46,8 @@ export type Product = {
   featured: boolean;
   onSale: boolean;
   originalPrice?: number; // precio "antes de la oferta", para mostrar el descuento
-  promo?: Promo; // de la oferta prendida que lo incluye
+  promo?: Promo; // de la oferta que lo incluye hoy
+  promoUntil?: string; // último día de esa oferta
   active: boolean;
   alcohol: boolean; // solo para mayores de 18
   soldOutAt: StoreId[]; // locales donde se agotó; "sin contar" no es agotado

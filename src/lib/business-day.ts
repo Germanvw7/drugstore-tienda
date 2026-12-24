@@ -47,6 +47,15 @@ export function formatDateTime(iso: string): string {
   });
 }
 
+/** "mié 23/12" */
+export function formatShortDay(day: string): string {
+  const weekday = new Date(`${day}T00:00:00Z`).toLocaleDateString("es-AR", {
+    timeZone: "UTC",
+    weekday: "short",
+  });
+  return `${weekday} ${Number(day.slice(8))}/${Number(day.slice(5, 7))}`;
+}
+
 /** "miércoles 23 de diciembre" */
 export function formatDay(day: string): string {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString("es-AR", {

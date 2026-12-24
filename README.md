@@ -47,7 +47,8 @@ Encargos se manejan por local, con un selector arriba. Desde ahí podés:
   por local o para los dos. La tienda muestra si cada local está abierto; con el
   local cerrado se puede pedir igual y avisa cuándo abre.
 - **Ofertas**: 3x2, 2x1 o un porcentaje de descuento en los productos que se
-  elijan; se prenden y apagan cuando haga falta. Valen en la página y en el
+  elijan; se prenden y apagan cuando haga falta, y pueden tener fecha de inicio
+  y de fin. Valen en la página y en el
   mostrador. Si además hay precio mayorista, se cobra lo más barato de los dos.
 - **Cambiar precios** (en Productos): muestra todos los precios juntos para
   escribir los nuevos o sumar un porcentaje por categoría, y se guardan de una.
@@ -104,6 +105,9 @@ con 3 ventas o más en el último mes, contando mostrador y página. El carrito
 ofrece **"¿Le sumás algo?"** con lo que otros llevaron junto; hasta que haya
 ventas suficientes usa categorías que suelen ir juntas. Nunca ofrece alcohol.
 Ambos se recalculan cada 10 minutos.
+
+**Favoritos** (`/favoritos`): el cliente marca productos con el corazón y quedan
+guardados en su teléfono, sin cuenta.
 
 El link "🔥 Ofertas" está siempre visible en el header (en rojo) y en el
 menú de categorías, tanto en desktop como en mobile.
