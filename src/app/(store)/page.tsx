@@ -4,6 +4,8 @@ import BannerList from "@/components/BannerList";
 import BuyAgain from "@/components/BuyAgain";
 import ProductCard from "@/components/ProductCard";
 import { listHomeBanners } from "@/lib/banners";
+import { getDeliverySettings } from "@/lib/delivery";
+import { deliverySummary } from "@/lib/delivery-fee";
 import { getPopular } from "@/lib/popular";
 import { isOnOffer } from "@/lib/price";
 import { listActiveProducts } from "@/lib/products";
@@ -21,6 +23,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const products = await listActiveProducts();
+  const delivery = await getDeliverySettings();
   const { bestSellers } = await getPopular();
   const best = bestSellers
     .flatMap((id) => products.find((p) => p.id === id) ?? [])
@@ -40,7 +43,7 @@ export default async function Home() {
           </h1>
           <p className="max-w-xl text-[15px] text-brand-cream/75 md:text-lg">
             Golosinas, bebidas, comida, limpieza y descartables. Por menor o por
-            mayor, también con envío a tu casa.
+            mayor{delivery.enabled && ", también con envío a tu casa"}.
           </p>
           <Link
             href="/productos"
@@ -190,17 +193,19 @@ export default async function Home() {
               {stores.map((s) => s.address).join(" · ")}
             </p>
           </div>
-          <div className="rounded-2xl border border-brand-yellow/10 bg-brand-black-soft p-5">
-            <p className="text-xl text-brand-yellow">
-              <DeliveryIcon />
-            </p>
-            <h3 className="mt-2 font-display font-bold text-brand-cream">
-              Envío a domicilio
-            </h3>
-            <p className="mt-1 text-sm text-brand-cream/60">
-              Elegí envío en el checkout y coordinamos la entrega.
-            </p>
-          </div>
+          {delivery.enabled && (
+            <div className="rounded-2xl border border-brand-yellow/10 bg-brand-black-soft p-5">
+              <p className="text-xl text-brand-yellow">
+                <DeliveryIcon />
+              </p>
+              <h3 className="mt-2 font-display font-bold text-brand-cream">
+                Envío a domicilio
+              </h3>
+              <p className="mt-1 text-sm text-brand-cream/60">
+                {deliverySummary(delivery)}
+              </p>
+            </div>
+          )}
           <div className="rounded-2xl border border-brand-yellow/10 bg-brand-black-soft p-5">
             <p className="text-xl text-brand-yellow">
               <CardIcon />

@@ -2,7 +2,7 @@ import { storeAddress, StoreId } from "@/data/stores";
 import { storeInfo } from "@/data/store-info";
 import { formatCurrency } from "@/lib/price";
 import { formatQty } from "@/lib/quantity";
-import { Purchase, StaffOrder } from "@/types";
+import { Purchase, StaffOrder, Withdrawal } from "@/types";
 
 // Los clientes escriben el teléfono como lo dicen: sin característica es local.
 const LOCAL_AREA = storeInfo.phone.slice(0, 3);
@@ -87,4 +87,8 @@ export function purchaseMessage(purchase: Purchase): string {
 
 export function backInStockMessage(product: string, url: string): string {
   return `¡Hola! Te escribimos de ${storeInfo.name}: ya tenemos ${product}. Podés pedirlo acá: ${url}`;
+}
+
+export function withdrawalMessage(withdrawal: Withdrawal): string {
+  return `¡Hola ${withdrawal.name.split(" ")[0]}! Te escribimos de ${storeInfo.name}: recibimos tu arrepentimiento del pedido #${withdrawal.orderId}. Tu código es ${withdrawal.code}.`;
 }

@@ -25,6 +25,7 @@ export function toStaffOrder(order: Order): StaffOrder {
     preparedBy: order.preparedBy,
     deliveredBy: order.deliveredBy,
     cashWith: order.cashWith,
+    wantedAt: order.wantedAt,
     toRefund: refundDue(order) > 0,
     hasAlcohol: order.items.some((i) => i.alcohol),
     items: order.items.map((i) => ({

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Order } from "@/types";
 import { storeAddress } from "@/data/stores";
-import { formatDateTime } from "@/lib/business-day";
+import { formatDateTime, formatWanted } from "@/lib/business-day";
 import { formatCurrency, netTotal } from "@/lib/price";
 import {
   orderStatusLabel,
@@ -74,6 +74,11 @@ export default function AdminOrdersTable({ orders }: { orders: Order[] }) {
               </td>
               <td className="px-4 py-3 max-md:py-1 text-brand-cream/70">
                 {deliveryLabel[order.deliveryMethod]}
+                {order.wantedAt && (
+                  <span className="block font-semibold text-brand-yellow">
+                    Para {formatWanted(order.wantedAt)}
+                  </span>
+                )}
               </td>
               <td className="px-4 py-3 max-md:py-1">
                 <p className="text-brand-cream/70">

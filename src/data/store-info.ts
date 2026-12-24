@@ -17,7 +17,12 @@ export const storeInfo = {
   // Hora en que arranca la jornada para los totales de ventas del panel. A las
   // 6 ya cerró la noche anterior, así una venta de la 1 cuenta para ese día.
   dayStartsAtHour: 6,
-  // Placeholders: ajustar al costo de envío real del local.
-  deliveryFee: 1500,
-  freeDeliveryFrom: 20000,
+  // Envíos de arranque, con valores de ejemplo. Se cambian desde /admin/envios.
+  usualDelivery: {
+    enabled: true,
+    fee: 1500,
+    freeFrom: 20000,
+    minTotal: 0,
+    zones: [],
+  },
 };

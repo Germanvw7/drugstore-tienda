@@ -4,7 +4,7 @@ import type { Db } from "@/lib/db";
 
 // Hay que subirla con cada cambio de tablas o de catálogo: mientras coincida
 // con la guardada en la base, no se vuelve a revisar nada.
-const SCHEMA_VERSION = 17;
+const SCHEMA_VERSION = 18;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)`,
@@ -130,6 +130,16 @@ const TABLES = [
     active INTEGER NOT NULL,
     createdAt TEXT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS withdrawals (
+    code TEXT PRIMARY KEY,
+    orderId TEXT NOT NULL,
+    name TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    note TEXT,
+    createdAt TEXT NOT NULL,
+    doneAt TEXT
+  )`,
   `CREATE TABLE IF NOT EXISTS coupons (
     code TEXT PRIMARY KEY,
     percent REAL,
@@ -239,6 +249,7 @@ const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
   ["product_stock", "alertedAt", "TEXT"],
   ["orders", "couponCode", "TEXT"],
   ["orders", "discount", "REAL"],
+  ["orders", "wantedAt", "TEXT"],
 ];
 
 async function savedVersion(db: Db): Promise<number> {

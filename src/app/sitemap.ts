@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const url = (path: string) => new URL(path, siteUrl()).href;
   return [
-    ...["/", "/productos", "/ofertas", "/locales"].map((path) => ({
+    ...["/", "/productos", "/ofertas", "/locales", "/ayuda"].map((path) => ({
       url: url(path),
     })),
     ...(await listActiveProducts()).map((p) => ({

@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { formatDateTime } from "@/lib/business-day";
+import { formatDateTime, formatWanted } from "@/lib/business-day";
 import { getOrder } from "@/lib/orders";
 import { storeAddress } from "@/data/stores";
 import { deliveryLabel, substitutionPolicyLabel } from "@/lib/order-labels";
@@ -99,6 +99,11 @@ export default async function AdminOrderDetailPage({
               <p className="font-semibold text-brand-cream">
                 {deliveryLabel[order.deliveryMethod]}
               </p>
+              {order.wantedAt && (
+                <p className="font-semibold text-brand-yellow">
+                  Para {formatWanted(order.wantedAt)}
+                </p>
+              )}
               {order.address && (
                 <p className="text-brand-cream/60">{order.address}</p>
               )}

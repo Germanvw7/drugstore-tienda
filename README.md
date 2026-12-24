@@ -57,6 +57,10 @@ Encargos se manejan por local, con un selector arriba. Desde ahí podés:
 - **Horarios**: el de todas las semanas y el de un día puntual (hoy, un feriado),
   por local o para los dos. La tienda muestra si cada local está abierto; con el
   local cerrado se puede pedir igual y avisa cuándo abre.
+- **Envíos**: si se hacen o no, cuánto cuestan, desde cuánto son gratis, compra
+  mínima y barrios con su precio. Con barrios cargados solo se envía a esos.
+- **Arrepentimientos** (dentro de Pedidos): los clientes que usaron el botón de
+  arrepentimiento, con su código. El pedido no se cancela solo.
 - **Ofertas**: 3x2, 2x1 o un porcentaje de descuento en los productos que se
   elijan; se prenden y apagan cuando haga falta, y pueden tener fecha de inicio
   y de fin. Valen en la página y en el
@@ -147,8 +151,8 @@ ocultos en la tienda hasta que se les carga uno.
    a `/admin`).
 3. Opcional: configurá Mercado Pago (ver abajo).
 
-Los datos del negocio (nombre, teléfono, dirección, horarios, costo de
-envío) están en [`src/data/store-info.ts`](src/data/store-info.ts) — esos sí
+Los datos del negocio (nombre, teléfono, dirección, horarios de
+arranque) están en [`src/data/store-info.ts`](src/data/store-info.ts) — esos sí
 se editan a mano en el código.
 
 ## Configurar Mercado Pago
@@ -236,5 +240,4 @@ las variables de Turso la tienda muestra un error en vez de perder datos.
 ## Pendiente / ideas para más adelante
 
 - Fotos reales de los productos (hoy se muestra un ícono por categoría).
-- Cálculo de envío por zona en vez de tarifa fija.
 - Facturación electrónica (AFIP), si en algún momento la necesitás.

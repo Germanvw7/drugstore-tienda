@@ -2,7 +2,7 @@ import Link from "next/link";
 import AutoRefresh from "@/components/AutoRefresh";
 import PaymentNotice from "@/components/equipo/PaymentNotice";
 import PushToggle from "@/components/PushToggle";
-import { formatDateTime } from "@/lib/business-day";
+import { formatDateTime, formatWanted } from "@/lib/business-day";
 import { deliveryLabel } from "@/lib/order-labels";
 import { listStaffOrders } from "@/lib/preparation";
 import { vapidKeys } from "@/lib/push";
@@ -67,6 +67,11 @@ export default async function StaffOrdersPage() {
                         {status === "en_preparacion" &&
                           ` · ${done} de ${o.items.length} marcados`}
                       </span>
+                      {o.wantedAt && (
+                        <span className="mt-1 block font-semibold text-brand-cream">
+                          🕒 Para {formatWanted(o.wantedAt)}
+                        </span>
+                      )}
                       <PaymentNotice order={o} />
                     </Link>
                   </li>

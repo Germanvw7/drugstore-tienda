@@ -6,21 +6,25 @@ import { useCartStore } from "@/lib/cart-store";
 import { formatCurrency } from "@/lib/price";
 import CartLine from "@/components/CartLine";
 import CartSuggestions from "@/components/CartSuggestions";
-import { Product } from "@/types";
+import { freeDeliveryNote } from "@/lib/delivery-fee";
+import { DeliverySettings, Product } from "@/types";
 import { useHydrated } from "@/lib/use-hydrated";
 
 export default function CartDrawer({
   products,
   companions,
+  delivery,
 }: {
   products: Product[];
   companions: Record<string, string[]>;
+  delivery: DeliverySettings;
 }) {
   const isOpen = useCartStore((s) => s.isOpen);
   const close = useCartStore((s) => s.close);
   const items = useCartStore((s) => s.items);
   const subtotal = useCartStore((s) => s.subtotal());
   const notice = useCartStore((s) => s.notice);
+  const deliveryNote = freeDeliveryNote(delivery, subtotal);
   const mounted = useHydrated();
 
   useEffect(() => {
@@ -89,6 +93,11 @@ export default function CartDrawer({
                 {formatCurrency(subtotal)}
               </span>
             </div>
+            {deliveryNote && (
+              <p className="mb-3 rounded-lg bg-brand-yellow/10 px-3 py-2 text-center text-sm font-semibold text-brand-cream">
+                {deliveryNote}
+              </p>
+            )}
             <Link
               href="/checkout"
               onClick={close}

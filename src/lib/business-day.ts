@@ -47,6 +47,18 @@ export function formatDateTime(iso: string): string {
   });
 }
 
+/**
+ * "hoy a las 21:00" o "vie 25/12 a las 21:00", en la zona de los locales. Va
+ * el día del calendario, no la jornada: la 0:30 del viernes a la noche es sáb.
+ */
+export function formatWanted(iso: string): string {
+  const calendarDay = (time: number) =>
+    new Date(time + UTC_OFFSET_HOURS * HOUR_MS).toISOString().slice(0, 10);
+  const day = calendarDay(Date.parse(iso));
+  const time = formatDateTime(iso).slice(-5);
+  return `${day === calendarDay(Date.now()) ? "hoy" : formatShortDay(day)} a las ${time}`;
+}
+
 /** "mié 23/12" */
 export function formatShortDay(day: string): string {
   const weekday = new Date(`${day}T00:00:00Z`).toLocaleDateString("es-AR", {

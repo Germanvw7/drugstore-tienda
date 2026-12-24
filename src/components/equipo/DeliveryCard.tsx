@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import PaymentNotice from "@/components/equipo/PaymentNotice";
 import WhatsAppLink from "@/components/WhatsAppLink";
+import { formatWanted } from "@/lib/business-day";
 import { send } from "@/lib/send";
 import { StaffOrder } from "@/types";
 
@@ -48,6 +49,11 @@ export default function DeliveryCard({
         {order.customerName} · #{order.id}
       </Link>
       <p className="mt-1 text-lg font-bold text-brand-cream">{order.address}</p>
+      {order.wantedAt && (
+        <p className="font-semibold text-brand-cream">
+          🕒 Para {formatWanted(order.wantedAt)}
+        </p>
+      )}
       {order.notes && (
         <p className="mt-1 rounded-lg bg-brand-yellow/10 px-3 py-2 text-brand-cream">
           Nota del cliente: {order.notes}

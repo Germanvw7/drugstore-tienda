@@ -74,6 +74,11 @@ export function awaitsPayment(order: Tracked): boolean {
   );
 }
 
+/** Lo pidió para una hora a la que todavía falta: no está esperando. */
+export function isForLater(order: Pick<Order, "wantedAt">): boolean {
+  return Boolean(order.wantedAt && Date.parse(order.wantedAt) > Date.now());
+}
+
 /** Cómo le contamos al cliente en qué está su pedido. */
 export function trackingLabel(order: Tracked): string {
   if (awaitsPayment(order)) return "Falta confirmar el pago";

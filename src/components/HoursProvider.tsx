@@ -7,7 +7,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { StoreId } from "@/data/stores";
-import { storeStatus, StoreStatus } from "@/lib/hours";
+import { storeStatus, StoreStatus, timeSlots } from "@/lib/hours";
 import { Schedules } from "@/types";
 
 const MINUTE_MS = 60_000;
@@ -32,10 +32,10 @@ function subscribe(onTick: () => void) {
 }
 
 /**
- * Estado del local, al día aunque la página quede abierta. Null hasta que
- * carga en el teléfono, que es el que sabe la hora.
+ * El horario del local y la hora, al día aunque la página quede abierta. Null
+ * hasta que carga en el teléfono, que es el que sabe la hora.
  */
-export function useStoreStatus(storeId: StoreId | null): StoreStatus | null {
+function useScheduleNow(storeId: StoreId | null) {
   const schedules = useContext(HoursContext);
   const minute = useSyncExternalStore(
     subscribe,
@@ -43,5 +43,16 @@ export function useStoreStatus(storeId: StoreId | null): StoreStatus | null {
     () => null
   );
   if (!schedules || !storeId || minute === null) return null;
-  return storeStatus(schedules[storeId], minute * MINUTE_MS);
+  return { schedule: schedules[storeId], now: minute * MINUTE_MS };
+}
+
+export function useStoreStatus(storeId: StoreId | null): StoreStatus | null {
+  const current = useScheduleNow(storeId);
+  return current && storeStatus(current.schedule, current.now);
+}
+
+/** Las horas que se pueden elegir para un pedido en ese local. */
+export function useTimeSlots(storeId: StoreId | null) {
+  const current = useScheduleNow(storeId);
+  return current ? timeSlots(current.schedule, current.now) : [];
 }

@@ -2,7 +2,7 @@ import Link from "next/link";
 import PrintButton from "@/components/PrintButton";
 import { storeInfo } from "@/data/store-info";
 import { storeAddress, StoreId } from "@/data/stores";
-import { formatDateTime } from "@/lib/business-day";
+import { formatDateTime, formatWanted } from "@/lib/business-day";
 import {
   deliveryLabel,
   paymentMethodLabel,
@@ -49,6 +49,11 @@ export default function PrintableOrder({
             {deliveryLabel[order.deliveryMethod]}
             {order.address && `: ${order.address}`}
           </p>
+          {order.wantedAt && (
+            <p className="mt-1 font-bold">
+              Para {formatWanted(order.wantedAt)}
+            </p>
+          )}
           {order.notes && <p className="mt-1">Nota: {order.notes}</p>}
         </div>
 

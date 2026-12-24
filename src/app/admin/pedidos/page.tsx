@@ -54,6 +54,12 @@ export default async function AdminPedidosPage({
       <h1 className="font-display text-3xl font-extrabold text-brand-cream">
         Pedidos
       </h1>
+      <Link
+        href="/admin/pedidos/arrepentimientos"
+        className="text-sm font-semibold text-brand-yellow hover:underline"
+      >
+        Arrepentimientos →
+      </Link>
 
       <form
         // Al cambiar los filtros desde un enlace, los campos se actualizan.

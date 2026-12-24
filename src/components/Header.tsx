@@ -25,6 +25,7 @@ const menuLinks = [
   ...navLinks.slice(0, 3),
   { href: "/favoritos", label: "Favoritos" },
   ...navLinks.slice(3),
+  { href: "/ayuda", label: "Ayuda" },
 ];
 
 export default function Header({ products }: { products: Product[] }) {

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import AutoRefresh from "@/components/AutoRefresh";
 import OrderChecklist from "@/components/equipo/OrderChecklist";
 import PaymentNotice from "@/components/equipo/PaymentNotice";
-import { formatDateTime } from "@/lib/business-day";
+import { formatDateTime, formatWanted } from "@/lib/business-day";
 import { deliveryLabel } from "@/lib/order-labels";
 import { getStaffOrder } from "@/lib/preparation";
 import { requireStaff } from "@/lib/staff";
@@ -35,6 +35,11 @@ export default async function StaffOrderPage({
         {order.preparedBy && ` · Lo arma ${order.preparedBy}`}
       </p>
       <div className="mt-3 rounded-2xl border border-brand-yellow/15 bg-brand-black-soft p-4 text-sm">
+        {order.wantedAt && (
+          <p className="mb-1 font-semibold text-brand-cream">
+            🕒 Para {formatWanted(order.wantedAt)}
+          </p>
+        )}
         <PaymentNotice order={order} />
         {order.hasAlcohol && (
           <p className="mt-2 rounded-lg bg-brand-red/15 px-3 py-2 font-semibold text-brand-cream">

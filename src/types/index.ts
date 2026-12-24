@@ -257,6 +257,7 @@ export type Order = {
   cashWith?: number; // en efectivo: con cuánto paga
   collectedAt?: string; // cuándo entró la plata
   couponCode?: string;
+  wantedAt?: string; // para cuándo lo quiere; si no, cuanto antes
   discount?: number; // lo que rebajó el cupón, ya restado de cada producto
 };
 
@@ -284,6 +285,27 @@ export type Expiration = {
   storeId: StoreId;
   day: string;
   quantity: number | null; // cuánto llegó con esa fecha
+};
+
+/** Cómo se cobran los envíos. Lo cambian los dueños desde el panel. */
+export type DeliverySettings = {
+  enabled: boolean;
+  fee: number; // si no hay barrios cargados
+  freeFrom: number | null; // null = nunca es gratis
+  minTotal: number; // compra mínima, 0 si no tiene
+  zones: { name: string; fee: number }[]; // barrios a los que llegan
+};
+
+/** Un cliente que se arrepintió de una compra. */
+export type Withdrawal = {
+  code: string;
+  orderId: string; // como lo escribió: puede no existir
+  name: string;
+  phone: string;
+  note?: string;
+  createdAt: string;
+  doneAt?: string;
+  known: boolean; // si ese pedido existe
 };
 
 /** Lo que rebaja un cupón: un porcentaje o un monto fijo, nunca los dos. */
@@ -369,6 +391,7 @@ export type StaffOrder = Pick<
   | "preparedBy"
   | "deliveredBy"
   | "cashWith"
+  | "wantedAt"
 > & {
   total: number; // lo que hay que cobrar si no está pago
   hasAlcohol: boolean;

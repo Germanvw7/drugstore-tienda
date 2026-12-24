@@ -1,5 +1,5 @@
 import { stores, StoreId } from "@/data/stores";
-import { addDays } from "@/lib/business-day";
+import { addDays, businessDay } from "@/lib/business-day";
 import { DayHours, Schedule, Schedules } from "@/types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -71,6 +71,30 @@ export function storeStatus(
     return { open: false, text: `Cerrado, abre ${when} a las ${hours.open}` };
   }
   return { open: false, text: "Cerrado" };
+}
+
+const SLOT_MS = 30 * 60 * 1000;
+
+/**
+ * Horas que se pueden elegir para un pedido, hoy y mañana, cada media hora.
+ * Media hora es lo mínimo para armarlo, desde ahora o desde que abre.
+ */
+export function timeSlots(
+  schedule: Schedule,
+  now: number = Date.now()
+): { day: string; times: string[] }[] {
+  const today = businessDay(new Date(now));
+  return [today, addDays(today, 1)].flatMap((day) => {
+    const hours = hoursOn(schedule, day);
+    if (!hours) return [];
+    const { start, end } = span(day, hours);
+    const times: string[] = [];
+    const first = Math.ceil(Math.max(start, now) / SLOT_MS + 1) * SLOT_MS;
+    for (let t = first; t < end; t += SLOT_MS) {
+      times.push(new Date(t).toISOString());
+    }
+    return times.length > 0 ? [{ day, times }] : [];
+  });
 }
 
 export function formatHours(hours: DayHours): string {

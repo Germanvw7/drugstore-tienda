@@ -7,9 +7,17 @@ import {
 } from "@/lib/orders";
 import { clientIp, hit } from "@/lib/rate-limit";
 import { isStoreId, StoreId } from "@/data/stores";
-import { storeInfo } from "@/data/store-info";
+import { getDeliverySettings } from "@/lib/delivery";
+import { deliveryFeeFor } from "@/lib/delivery-fee";
+import { timeSlots } from "@/lib/hours";
+import { getSchedules } from "@/lib/store-hours";
 import { CouponError, findCoupon } from "@/lib/coupons";
-import { applyCoupon, pricedProduct, priceLine } from "@/lib/price";
+import {
+  applyCoupon,
+  formatCurrency,
+  pricedProduct,
+  priceLine,
+} from "@/lib/price";
 import { createPreference } from "@/lib/mercadopago";
 import { notifyLowStock, notifyOrder } from "@/lib/push";
 import { listActiveProducts } from "@/lib/products";
@@ -35,6 +43,7 @@ const MAX_WAITING = 4;
 const MAX_PER_HOUR = 20;
 const MAX_ADDRESS = 400;
 const HOUR_MS = 60 * 60 * 1000;
+const SLOT_GRACE_MS = 15 * 60 * 1000;
 
 type CheckoutBody = {
   storeId: StoreId;
@@ -51,6 +60,8 @@ type CheckoutBody = {
   items: OrderItem[];
   total: number;
   couponCode?: string;
+  zone?: string; // barrio, si el local cobra según el barrio
+  wantedAt?: string;
 };
 
 /** La pantalla saca el cupón y muestra el total sin él. */
@@ -79,6 +90,19 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: "Elegí a qué local le comprás." },
       { status: 400 }
+    );
+  }
+  // Con un margen, por si tardó en completar el pedido.
+  if (
+    body.wantedAt !== undefined &&
+    !timeSlots(
+      (await getSchedules())[body.storeId],
+      Date.now() - SLOT_GRACE_MS
+    ).some((slot) => slot.times.includes(body.wantedAt!))
+  ) {
+    return NextResponse.json(
+      { error: "Esa hora ya no está disponible. Elegí otra.", refresh: true },
+      { status: 409 }
     );
   }
   if (!Array.isArray(body.items) || body.items.length === 0) {
@@ -175,10 +199,28 @@ export async function POST(req: NextRequest) {
     };
   });
   const subtotal = items.reduce((sum, i) => sum + i.lineTotal, 0);
-  const deliveryFee =
-    body.deliveryMethod === "envio" && subtotal < storeInfo.freeDeliveryFrom
-      ? storeInfo.deliveryFee
-      : 0;
+
+  let deliveryFee = 0;
+  let zone: string | undefined;
+  if (body.deliveryMethod === "envio") {
+    const delivery = await getDeliverySettings();
+    const reject = (error: string) =>
+      NextResponse.json({ error, refresh: true }, { status: 409 });
+    if (!delivery.enabled) {
+      return reject(
+        "Por ahora no hacemos envíos. Podés retirarlo en el local."
+      );
+    }
+    if (subtotal < delivery.minTotal) {
+      return reject(
+        `La compra mínima para envío es de ${formatCurrency(delivery.minTotal)}.`
+      );
+    }
+    const fee = deliveryFeeFor(delivery, subtotal, body.zone);
+    if (fee === null) return reject("Elegí tu barrio para el envío.");
+    deliveryFee = fee;
+    zone = delivery.zones.find((z) => z.name === body.zone)?.name;
+  }
 
   let coupon: CouponTerms | undefined;
   let discount = 0;
@@ -267,7 +309,10 @@ export async function POST(req: NextRequest) {
       customerPhone: body.customerPhone.trim(),
       customerEmail: body.customerEmail?.trim(),
       deliveryMethod: body.deliveryMethod,
-      address: body.address?.trim(),
+      address:
+        body.deliveryMethod === "envio"
+          ? [body.address?.trim(), zone].filter(Boolean).join(". ")
+          : undefined,
       notes: body.notes?.trim(),
       paymentMethod: body.paymentMethod,
       cashWith,
@@ -278,6 +323,7 @@ export async function POST(req: NextRequest) {
       total,
       couponCode: discount > 0 ? coupon!.code : undefined,
       discount: discount || undefined,
+      wantedAt: body.wantedAt,
     });
   } catch (err) {
     if (err instanceof CouponError) return couponRejected(err);

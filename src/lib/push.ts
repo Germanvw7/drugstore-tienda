@@ -1,5 +1,6 @@
 import { generateVAPIDKeys, sendNotification } from "web-push";
 import { StoreId, storeAddress } from "@/data/stores";
+import { formatWanted } from "@/lib/business-day";
 import { db, transaction } from "@/lib/db";
 import { deliveryLabel } from "@/lib/order-labels";
 import { getOrder } from "@/lib/orders";
@@ -196,7 +197,8 @@ export async function notifyOrder(orderId: string) {
 
   const count = order.items.length;
   const title = `Pedido nuevo de ${order.customerName.slice(0, 60)}`;
-  const body = `${count === 1 ? "1 producto" : `${count} productos`} · ${deliveryLabel[order.deliveryMethod]}`;
+  const when = order.wantedAt ? ` · Para ${formatWanted(order.wantedAt)}` : "";
+  const body = `${count === 1 ? "1 producto" : `${count} productos`} · ${deliveryLabel[order.deliveryMethod]}${when}`;
   await Promise.all([
     sendAll(await storeTargets(order.storeId), {
       title,
@@ -258,6 +260,14 @@ export async function notifyLowStock() {
           url: "/admin/stock",
         }
   );
+}
+
+export async function notifyWithdrawal(name: string) {
+  await sendAll(await ownerTargets(), {
+    title: `${name.slice(0, 60)} se arrepintió de una compra`,
+    body: "Tocá para ver el pedido y responderle.",
+    url: "/admin/pedidos/arrepentimientos",
+  });
 }
 
 export async function sendOwnerTest(endpoint: string) {

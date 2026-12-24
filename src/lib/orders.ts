@@ -33,6 +33,7 @@ type CreateOrderInput = {
   total: number;
   couponCode?: string;
   discount?: number;
+  wantedAt?: string;
 };
 
 /** Costo de una unidad de cada producto que lo tiene cargado. */
@@ -88,12 +89,12 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
       deliveryMethod, address, notes, paymentMethod, paymentStatus, status,
       substitutionPolicy, itemsJson, subtotal, deliveryFee, total,
       mpPreferenceId, mpPaymentId, refundsJson, refundedAmount, storeId, cashWith,
-      costsJson, couponCode, discount
+      costsJson, couponCode, discount, wantedAt
     ) VALUES (@id, @createdAt, @customerName, @customerPhone, @customerEmail,
       @deliveryMethod, @address, @notes, @paymentMethod, @paymentStatus, @status,
       @substitutionPolicy, @itemsJson, @subtotal, @deliveryFee, @total,
       @mpPreferenceId, @mpPaymentId, @refundsJson, @refundedAmount, @storeId, @cashWith,
-      @costsJson, @couponCode, @discount)`,
+      @costsJson, @couponCode, @discount, @wantedAt)`,
       {
         id: order.id,
         createdAt: order.createdAt,
@@ -116,6 +117,7 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
         cashWith: order.cashWith ?? null,
         couponCode: order.couponCode ?? null,
         discount: order.discount ?? null,
+        wantedAt: order.wantedAt ?? null,
         mpPreferenceId: null,
         mpPaymentId: null,
         refundsJson: JSON.stringify(order.refunds),
@@ -438,6 +440,7 @@ type RawOrderRow = {
   collectedAt: string | null;
   couponCode: string | null;
   discount: number | null;
+  wantedAt: string | null;
 };
 
 function rowToOrder(row: RawOrderRow): Order {
@@ -472,5 +475,6 @@ function rowToOrder(row: RawOrderRow): Order {
     collectedAt: row.collectedAt ?? undefined,
     couponCode: row.couponCode ?? undefined,
     discount: row.discount ?? undefined,
+    wantedAt: row.wantedAt ?? undefined,
   };
 }

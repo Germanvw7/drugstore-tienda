@@ -10,6 +10,7 @@ import {
   pricingNote,
   netTotal,
 } from "@/lib/price";
+import { formatWanted } from "@/lib/business-day";
 import { storeAddress } from "@/data/stores";
 import { storeInfo } from "@/data/store-info";
 import {
@@ -106,6 +107,11 @@ export default async function OrderPage({
           <h2 className="font-display font-bold text-brand-cream">
             {deliveryLabel[order.deliveryMethod]}
           </h2>
+          {order.wantedAt && (
+            <p className="text-sm font-semibold text-brand-yellow">
+              Para {formatWanted(order.wantedAt)}
+            </p>
+          )}
           {order.address && (
             <p className="text-sm text-brand-cream/70">{order.address}</p>
           )}

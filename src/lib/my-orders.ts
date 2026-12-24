@@ -23,6 +23,7 @@ export type Customer = {
   floor: string;
   between: string;
   reference: string;
+  zone: string; // barrio
 };
 
 const MAX_ORDERS = 30;
@@ -34,6 +35,7 @@ const NO_CUSTOMER: Customer = {
   floor: "",
   between: "",
   reference: "",
+  zone: "",
 };
 const NO_ORDERS: SavedOrder[] = [];
 

@@ -10,7 +10,7 @@ import {
   formatShortDay,
 } from "@/lib/business-day";
 import { listOpenOrders, listOrdersToRefund } from "@/lib/orders";
-import { awaitsPayment } from "@/lib/order-labels";
+import { awaitsPayment, isForLater } from "@/lib/order-labels";
 import { formatCurrency, refundDue } from "@/lib/price";
 import { countLabel } from "@/lib/quantity";
 import { storeStatus } from "@/lib/hours";
@@ -20,6 +20,7 @@ import { listExpirations, soonLimit } from "@/lib/expirations";
 import { vapidKeys } from "@/lib/push";
 import { listStockAlerts } from "@/lib/stock";
 import { listWaitedProducts } from "@/lib/stock-requests";
+import { listWithdrawals } from "@/lib/withdrawals";
 import { OrderStatus } from "@/types";
 
 export const dynamic = "force-dynamic";
@@ -52,7 +53,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 
 export default async function AdminHomePage() {
   const today = businessDay();
-  const [byStore, open, refunds, alerts, waited, expirations] =
+  const [byStore, open, refunds, alerts, waited, expirations, allWithdrawals] =
     await Promise.all([
       Promise.all(
         stores.map(async (store) => ({
@@ -67,14 +68,16 @@ export default async function AdminHomePage() {
       listStockAlerts(),
       listWaitedProducts(),
       listExpirations(),
+      listWithdrawals(),
     ]);
+  const withdrawals = allWithdrawals.filter((w) => !w.doneAt);
   const expiring = expirations.filter((e) => e.day <= soonLimit());
   const toNotify = waited
     .flatMap((p) => p.requests)
     .filter((r) => r.available).length;
   const total = byStore.reduce((sum, s) => sum + s.today.total, 0);
   const waiting = open.filter((o) => !awaitsPayment(o));
-  const oldest = waiting.find((o) => o.status === "nuevo");
+  const oldest = waiting.find((o) => o.status === "nuevo" && !isForLater(o));
   const unpaid = open.length - waiting.length;
 
   return (
@@ -254,6 +257,22 @@ export default async function AdminHomePage() {
               className="mt-3 inline-block text-sm font-semibold text-brand-yellow hover:underline"
             >
               Avisarles →
+            </Link>
+          </Card>
+        )}
+
+        {withdrawals.length > 0 && (
+          <Card title="Arrepentimientos">
+            <p className="mt-2 text-sm text-brand-cream/80">
+              {withdrawals.length === 1
+                ? "1 cliente se arrepintió de una compra y espera tu respuesta."
+                : `${withdrawals.length} clientes se arrepintieron de una compra y esperan tu respuesta.`}
+            </p>
+            <Link
+              href="/admin/pedidos/arrepentimientos"
+              className="mt-3 inline-block text-sm font-semibold text-brand-yellow hover:underline"
+            >
+              Responder →
             </Link>
           </Card>
         )}

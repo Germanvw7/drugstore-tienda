@@ -43,6 +43,17 @@ export default function Footer({ schedules }: { schedules: Schedules }) {
           >
             Seguinos en Instagram
           </a>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+            <Link
+              href="/arrepentimiento"
+              className="rounded-full border border-brand-yellow px-4 py-2 font-semibold text-brand-yellow"
+            >
+              Botón de arrepentimiento
+            </Link>
+            <Link href="/ayuda" className="text-brand-yellow hover:underline">
+              Preguntas frecuentes
+            </Link>
+          </div>
         </div>
 
         <div>
