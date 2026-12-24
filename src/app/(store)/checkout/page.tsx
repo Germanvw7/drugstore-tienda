@@ -5,14 +5,20 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import CashField, { CashDraft, cashAmount } from "@/components/CashField";
 import { useCartStore } from "@/lib/cart-store";
-import { formatCurrency, priceLine } from "@/lib/price";
+import CouponField from "@/components/CouponField";
+import { applyCoupon, formatCurrency, priceLine } from "@/lib/price";
 import { stores, storeAddress } from "@/data/stores";
 import { useStoreStatus } from "@/components/HoursProvider";
 import { Customer, fullAddress, useMyOrders } from "@/lib/my-orders";
 import { useShop } from "@/lib/shop-store";
 import { substitutionPolicyShortLabel } from "@/lib/order-labels";
 import { storeInfo } from "@/data/store-info";
-import { DeliveryMethod, PaymentMethod, SubstitutionPolicy } from "@/types";
+import {
+  CouponTerms,
+  DeliveryMethod,
+  PaymentMethod,
+  SubstitutionPolicy,
+} from "@/types";
 import { useHydrated } from "@/lib/use-hydrated";
 
 export default function CheckoutPage() {
@@ -58,7 +64,16 @@ export default function CheckoutPage() {
     return storeInfo.deliveryFee;
   }, [deliveryMethod, subtotal]);
 
-  const total = subtotal + deliveryFee;
+  const [coupon, setCoupon] = useState<CouponTerms | null>(null);
+  const applied =
+    coupon &&
+    applyCoupon(
+      coupon,
+      items.map((i) => ({ ...priceLine(i), onSale: i.onSale }))
+    );
+  const discount = applied?.discount ?? 0;
+
+  const total = subtotal - discount + deliveryFee;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -119,6 +134,7 @@ export default function CheckoutPage() {
           subtotal,
           deliveryFee,
           total,
+          couponCode: discount > 0 ? coupon?.code : undefined,
         }),
       });
 
@@ -127,6 +143,7 @@ export default function CheckoutPage() {
         // Trae el catálogo de ahora y CartSync corrige el carrito.
         if (data?.refresh) router.refresh();
         if (data?.needsAdult) setAdultAsked(true);
+        if (data?.couponRejected) setCoupon(null);
         throw new Error(data?.error ?? "No se pudo crear el pedido.");
       }
 
@@ -438,6 +455,16 @@ export default function CheckoutPage() {
             )}
           </div>
 
+          <CouponField
+            coupon={coupon}
+            discount={discount}
+            missing={applied?.missing ?? 0}
+            onChange={(next) => {
+              setCoupon(next);
+              setError(null);
+            }}
+          />
+
           <textarea
             placeholder="Notas para tu pedido (opcional)"
             value={notes}
@@ -504,6 +531,12 @@ export default function CheckoutPage() {
               <span>Subtotal</span>
               <span>{formatCurrency(subtotal)}</span>
             </div>
+            {discount > 0 && (
+              <div className="flex justify-between text-green-400 light:text-green-700">
+                <span>Cupón {coupon!.code}</span>
+                <span>−{formatCurrency(discount)}</span>
+              </div>
+            )}
             <div className="flex justify-between text-brand-cream/70">
               <span>Envío</span>
               <span>

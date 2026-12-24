@@ -1,29 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  deletePhoto,
-  isJpeg,
-  MAX_PHOTO_BYTES,
-  savePhoto,
-} from "@/lib/product-photos";
+import { deletePhoto, readPhoto, savePhoto } from "@/lib/product-photos";
 
 export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  if (Number(req.headers.get("content-length")) > MAX_PHOTO_BYTES) {
-    return NextResponse.json(
-      { error: "La foto es demasiado pesada." },
-      { status: 413 }
-    );
-  }
-  const data = new Uint8Array(await req.arrayBuffer());
-  if (data.length > MAX_PHOTO_BYTES || !isJpeg(data)) {
-    return NextResponse.json(
-      { error: "No se pudo leer la foto. Probá con otra." },
-      { status: 400 }
-    );
-  }
+  const data = await readPhoto(req);
+  if (data instanceof Response) return data;
   if (!(await savePhoto(id, data))) {
     return NextResponse.json({ error: "No encontrado." }, { status: 404 });
   }

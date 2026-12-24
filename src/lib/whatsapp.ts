@@ -23,6 +23,11 @@ function nationalNumber(phone: string): string | null {
   return digits.length === 10 ? digits : null;
 }
 
+/** El mismo teléfono da lo mismo aunque esté escrito distinto. */
+export function phoneKey(phone: string): string {
+  return nationalNumber(phone) ?? phone.replace(/\D/g, "");
+}
+
 /** Si se puede abrir un chat con ese teléfono. */
 export function isWhatsappPhone(phone: string): boolean {
   return nationalNumber(phone) !== null;

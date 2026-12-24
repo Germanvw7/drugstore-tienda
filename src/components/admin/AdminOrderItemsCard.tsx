@@ -166,6 +166,12 @@ export default function AdminOrderItemsCard({ order }: { order: Order }) {
           <span>Subtotal</span>
           <span>{formatCurrency(order.subtotal)}</span>
         </div>
+        {order.discount && (
+          <p className="text-green-400 light:text-green-700">
+            Cupón {order.couponCode}: {formatCurrency(order.discount)} menos, ya
+            descontado.
+          </p>
+        )}
         <div className="flex justify-between text-brand-cream/70">
           <span>Envío</span>
           <span>

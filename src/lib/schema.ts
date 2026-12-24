@@ -4,7 +4,7 @@ import type { Db } from "@/lib/db";
 
 // Hay que subirla con cada cambio de tablas o de catálogo: mientras coincida
 // con la guardada en la base, no se vuelve a revisar nada.
-const SCHEMA_VERSION = 16;
+const SCHEMA_VERSION = 17;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)`,
@@ -130,6 +130,33 @@ const TABLES = [
     active INTEGER NOT NULL,
     createdAt TEXT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS coupons (
+    code TEXT PRIMARY KEY,
+    percent REAL,
+    amount REAL,
+    minTotal REAL NOT NULL,
+    firstOnly INTEGER NOT NULL,
+    maxUses INTEGER,
+    endsOn TEXT,
+    active INTEGER NOT NULL,
+    createdAt TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS banners (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    text TEXT,
+    link TEXT,
+    photoVersion TEXT,
+    startsOn TEXT,
+    endsOn TEXT,
+    active INTEGER NOT NULL,
+    createdAt TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS banner_photos (
+    bannerId TEXT PRIMARY KEY,
+    version TEXT NOT NULL,
+    data BLOB NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS offer_products (
     offerId TEXT NOT NULL,
     productId TEXT NOT NULL,
@@ -210,6 +237,8 @@ const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
   ["orders", "costsJson", "TEXT"],
   ["offers", "endsOn", "TEXT"],
   ["product_stock", "alertedAt", "TEXT"],
+  ["orders", "couponCode", "TEXT"],
+  ["orders", "discount", "REAL"],
 ];
 
 async function savedVersion(db: Db): Promise<number> {
@@ -303,6 +332,7 @@ async function seedCatalog(db: Db, version: number) {
 const LATE_INDEXES = [
   `CREATE INDEX IF NOT EXISTS idx_orders_created ON orders (createdAt)`,
   `CREATE INDEX IF NOT EXISTS idx_orders_collected ON orders (storeId, collectedAt)`,
+  `CREATE INDEX IF NOT EXISTS idx_orders_coupon ON orders (couponCode)`,
   `CREATE INDEX IF NOT EXISTS idx_orders_status ON orders (status, createdAt)`,
 ];
 

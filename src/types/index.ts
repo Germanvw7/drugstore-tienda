@@ -184,6 +184,7 @@ export type CartItem = {
   wholesaleMinQty?: number;
   promo?: Promo;
   alcohol?: boolean; // los carritos viejos no lo tienen
+  onSale?: boolean; // igual
   quantity: number;
 };
 
@@ -255,6 +256,8 @@ export type Order = {
   deliveredBy?: string; // empleado que lo lleva o lo entregó
   cashWith?: number; // en efectivo: con cuánto paga
   collectedAt?: string; // cuándo entró la plata
+  couponCode?: string;
+  discount?: number; // lo que rebajó el cupón, ya restado de cada producto
 };
 
 export type PurchaseItem = {
@@ -281,6 +284,41 @@ export type Expiration = {
   storeId: StoreId;
   day: string;
   quantity: number | null; // cuánto llegó con esa fecha
+};
+
+/** Lo que rebaja un cupón: un porcentaje o un monto fijo, nunca los dos. */
+export type CouponTerms = {
+  code: string;
+  percent?: number;
+  amount?: number;
+  minTotal: number; // compra mínima, 0 si no tiene
+};
+
+export type CouponInput = CouponTerms & {
+  firstOnly: boolean; // solo para quien nunca compró
+  maxUses?: number;
+  endsOn?: string;
+};
+
+export type Coupon = CouponInput & {
+  active: boolean;
+  uses: number;
+  discounted: number; // lo que rebajó en total
+};
+
+/** Cartel del inicio de la tienda. */
+export type BannerInput = {
+  title: string;
+  text?: string;
+  link?: string; // página de la tienda que abre
+  startsOn?: string;
+  endsOn?: string;
+};
+
+export type Banner = BannerInput & {
+  id: string;
+  image?: string;
+  active: boolean;
 };
 
 /** Un cliente que quiere saber cuándo vuelve un producto. */

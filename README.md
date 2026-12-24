@@ -61,6 +61,10 @@ Encargos se manejan por local, con un selector arriba. Desde ahí podés:
   elijan; se prenden y apagan cuando haga falta, y pueden tener fecha de inicio
   y de fin. Valen en la página y en el
   mostrador. Si además hay precio mayorista, se cobra lo más barato de los dos.
+- **Cupones** (dentro de Ofertas): un código con porcentaje o pesos, compra
+  mínima, fecha y cantidad de usos. Cada teléfono lo usa una vez, y no se suma
+  con ofertas ni con el mayorista. Solo valen en la página.
+- **Carteles** (dentro de Ofertas): avisos con foto para el inicio de la tienda.
 - **Cambiar precios** (en Productos): muestra todos los precios juntos para
   escribir los nuevos o sumar un porcentaje por categoría, y se guardan de una.
 - **Alcohol**: los productos marcados "Tiene alcohol (+18)" piden al cliente

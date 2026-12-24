@@ -35,6 +35,7 @@ function toCartItem(product: Product, quantity: number): CartItem {
     wholesaleMinQty: product.wholesaleMinQty,
     promo: product.promo,
     alcohol: product.alcohol,
+    onSale: product.onSale,
     quantity,
   };
 }

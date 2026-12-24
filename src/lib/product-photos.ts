@@ -2,11 +2,38 @@ import { nanoid } from "nanoid";
 import { db, transaction } from "@/lib/db";
 
 /** El panel achica la foto antes de mandarla: más que esto no es una de esas. */
-export const MAX_PHOTO_BYTES = 1_000_000;
+const MAX_PHOTO_BYTES = 1_000_000;
 
 /** Mira el contenido, no el tipo que declara quien la manda. */
-export function isJpeg(data: Uint8Array): boolean {
+function isJpeg(data: Uint8Array): boolean {
   return data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff;
+}
+
+/** Lee la foto que manda el panel, o contesta por qué no sirve. */
+export async function readPhoto(
+  req: Request
+): Promise<Uint8Array<ArrayBuffer> | Response> {
+  const reject = (error: string, status: number) =>
+    Response.json({ error }, { status });
+  if (Number(req.headers.get("content-length")) > MAX_PHOTO_BYTES) {
+    return reject("La foto es demasiado pesada.", 413);
+  }
+  const data = new Uint8Array(await req.arrayBuffer());
+  return data.length > MAX_PHOTO_BYTES || !isJpeg(data)
+    ? reject("No se pudo leer la foto. Probá con otra.", 400)
+    : data;
+}
+
+/** La dirección cambia con cada foto nueva, así que se guarda para siempre. */
+export function photoResponse(data: ArrayBuffer | undefined): Response {
+  if (!data) return new Response(null, { status: 404 });
+  return new Response(data, {
+    headers: {
+      "Content-Type": "image/jpeg",
+      "Cache-Control": "public, max-age=31536000, immutable",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }
 
 /**

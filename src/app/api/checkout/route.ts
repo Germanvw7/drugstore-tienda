@@ -8,12 +8,14 @@ import {
 import { clientIp, hit } from "@/lib/rate-limit";
 import { isStoreId, StoreId } from "@/data/stores";
 import { storeInfo } from "@/data/store-info";
-import { pricedProduct, priceLine } from "@/lib/price";
+import { CouponError, findCoupon } from "@/lib/coupons";
+import { applyCoupon, pricedProduct, priceLine } from "@/lib/price";
 import { createPreference } from "@/lib/mercadopago";
 import { notifyLowStock, notifyOrder } from "@/lib/push";
 import { listActiveProducts } from "@/lib/products";
 import { ShortStockError } from "@/lib/stock";
 import {
+  CouponTerms,
   DeliveryMethod,
   Order,
   OrderItem,
@@ -48,7 +50,16 @@ type CheckoutBody = {
   adult?: boolean; // confirmó que es mayor de 18
   items: OrderItem[];
   total: number;
+  couponCode?: string;
 };
+
+/** La pantalla saca el cupón y muestra el total sin él. */
+function couponRejected(err: CouponError) {
+  return NextResponse.json(
+    { error: err.message, couponRejected: true },
+    { status: 409 }
+  );
+}
 
 export async function POST(req: NextRequest) {
   let body: CheckoutBody;
@@ -168,7 +179,29 @@ export async function POST(req: NextRequest) {
     body.deliveryMethod === "envio" && subtotal < storeInfo.freeDeliveryFrom
       ? storeInfo.deliveryFee
       : 0;
-  const total = subtotal + deliveryFee;
+
+  let coupon: CouponTerms | undefined;
+  let discount = 0;
+  let discounts: number[] = [];
+  if (body.couponCode) {
+    try {
+      coupon = await findCoupon(String(body.couponCode), body.customerPhone);
+    } catch (err) {
+      if (err instanceof CouponError) return couponRejected(err);
+      throw err;
+    }
+    const applied = applyCoupon(
+      coupon,
+      items.map((i) => ({
+        total: i.lineTotal,
+        mode: i.pricingMode,
+        onSale: catalog.get(i.productId)!.onSale,
+      }))
+    );
+    discount = applied.discount;
+    discounts = applied.discounts;
+  }
+  const total = subtotal - discount + deliveryFee;
 
   // El carrito puede tener precios viejos: nadie paga un total que no vio.
   if (!(Math.abs(total - Number(body.total)) < 1)) {
@@ -186,6 +219,8 @@ export async function POST(req: NextRequest) {
       { status: 409 }
     );
   }
+
+  discounts.forEach((d, i) => (items[i].lineTotal -= d));
 
   const cashWith =
     body.paymentMethod === "efectivo"
@@ -238,11 +273,14 @@ export async function POST(req: NextRequest) {
       cashWith,
       substitutionPolicy: body.substitutionPolicy,
       items,
-      subtotal,
+      subtotal: subtotal - discount,
       deliveryFee,
       total,
+      couponCode: discount > 0 ? coupon!.code : undefined,
+      discount: discount || undefined,
     });
   } catch (err) {
+    if (err instanceof CouponError) return couponRejected(err);
     // Cuánto queda es solo para el panel: acá no va el mensaje original.
     if (err instanceof ShortStockError) {
       return NextResponse.json(

@@ -15,6 +15,8 @@ const BACKUP_TABLES = [
   "supplier_products",
   "offers",
   "offer_products",
+  "coupons",
+  "banners",
   "store_hours",
   "cash_closings",
   "expirations",

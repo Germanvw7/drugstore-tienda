@@ -29,15 +29,17 @@ export async function createPreference(order: Order, baseUrl: string) {
   const preference = new Preference(client);
 
   const items = order.items.map((item) => {
-    // En un 3x2 la cantidad por el precio no da el total: va en un renglón.
+    // Con 3x2 o cupón, la cantidad por el precio no da el total: va en un
+    // solo renglón.
+    const whole = item.unitPrice * item.quantity !== item.lineTotal;
     const free = item.promo === "3x2" || item.promo === "2x1";
     return {
       id: item.productId,
-      title: free
-        ? `${item.quantity} × ${item.name} (${item.promo})`
+      title: whole
+        ? `${item.quantity} × ${item.name}${free ? ` (${item.promo})` : ""}`
         : item.name,
-      quantity: free ? 1 : item.quantity,
-      unit_price: free ? item.lineTotal : item.unitPrice,
+      quantity: whole ? 1 : item.quantity,
+      unit_price: whole ? item.lineTotal : item.unitPrice,
       currency_id: "ARS",
     };
   });

@@ -1,5 +1,6 @@
 import {
   CartItem,
+  CouponTerms,
   Order,
   OrderItem,
   PricingMode,
@@ -75,6 +76,42 @@ export function pricedProduct(product: Product, quantity: number): Priced {
     wholesaleMinQty: product.wholesaleMinQty,
     promo: product.promo,
   };
+}
+
+/** Lo que rebaja un cupón, para mostrarlo. */
+export function couponLabel({ percent, amount }: CouponTerms): string {
+  return percent
+    ? `${percent}% de descuento`
+    : `${formatCurrency(amount!)} menos`;
+}
+
+/**
+ * Reparte lo que rebaja un cupón entre los productos, para que un faltante o
+ * una devolución usen lo que de verdad se cobró. No se suma con ofertas ni con
+ * el mayorista. `missing` es lo que falta para la compra mínima.
+ */
+export function applyCoupon(
+  coupon: CouponTerms,
+  lines: { total: number; mode: PricingMode; onSale?: boolean }[]
+): { discounts: number[]; discount: number; missing: number } {
+  const base = lines.map((l) =>
+    l.mode === "retail" && !l.onSale ? l.total : 0
+  );
+  const eligible = base.reduce((sum, total) => sum + total, 0);
+  const missing = Math.max(0, coupon.minTotal - eligible);
+  if (missing > 0 || eligible === 0) {
+    return { discounts: lines.map(() => 0), discount: 0, missing };
+  }
+  const discount = Math.floor(
+    coupon.percent ? (eligible * coupon.percent) / 100 : coupon.amount!
+  );
+  const discounts = base.map((total) =>
+    Math.floor((discount * total) / eligible)
+  );
+  // Los pesos que se pierden al redondear van al producto más caro.
+  discounts[base.indexOf(Math.max(...base))] +=
+    discount - discounts.reduce((sum, d) => sum + d, 0);
+  return { discounts, discount, missing };
 }
 
 /** Precio de una unidad en la tienda, el de antes y el cartel de la oferta. */

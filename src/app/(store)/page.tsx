@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { CardIcon, DeliveryIcon, ShopIcon } from "@/components/icons";
+import BannerList from "@/components/BannerList";
 import BuyAgain from "@/components/BuyAgain";
 import ProductCard from "@/components/ProductCard";
+import { listHomeBanners } from "@/lib/banners";
 import { getPopular } from "@/lib/popular";
 import { isOnOffer } from "@/lib/price";
 import { listActiveProducts } from "@/lib/products";
@@ -48,6 +50,8 @@ export default async function Home() {
           </Link>
         </div>
       </section>
+
+      <BannerList banners={await listHomeBanners()} />
 
       <BuyAgain products={products} />
 

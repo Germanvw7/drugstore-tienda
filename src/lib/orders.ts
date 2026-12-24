@@ -1,6 +1,7 @@
 import { nanoid } from "nanoid";
 import { db, transaction } from "@/lib/db";
 import { StoreId } from "@/data/stores";
+import { findCoupon } from "@/lib/coupons";
 import { refundDue } from "@/lib/price";
 import { matchesSearch } from "@/lib/search";
 import { deductStock, restoreStock } from "@/lib/stock";
@@ -30,6 +31,8 @@ type CreateOrderInput = {
   subtotal: number;
   deliveryFee: number;
   total: number;
+  couponCode?: string;
+  discount?: number;
 };
 
 /** Costo de una unidad de cada producto que lo tiene cargado. */
@@ -73,6 +76,9 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
 
   // El pedido y el descuento de stock entran juntos o no entra ninguno.
   await transaction(async () => {
+    if (order.couponCode) {
+      await findCoupon(order.couponCode, order.customerPhone);
+    }
     await deductStock("pedido", order.id, input.storeId, order.items, {
       allowNegative: false,
     });
@@ -82,12 +88,12 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
       deliveryMethod, address, notes, paymentMethod, paymentStatus, status,
       substitutionPolicy, itemsJson, subtotal, deliveryFee, total,
       mpPreferenceId, mpPaymentId, refundsJson, refundedAmount, storeId, cashWith,
-      costsJson
+      costsJson, couponCode, discount
     ) VALUES (@id, @createdAt, @customerName, @customerPhone, @customerEmail,
       @deliveryMethod, @address, @notes, @paymentMethod, @paymentStatus, @status,
       @substitutionPolicy, @itemsJson, @subtotal, @deliveryFee, @total,
       @mpPreferenceId, @mpPaymentId, @refundsJson, @refundedAmount, @storeId, @cashWith,
-      @costsJson)`,
+      @costsJson, @couponCode, @discount)`,
       {
         id: order.id,
         createdAt: order.createdAt,
@@ -108,6 +114,8 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
         notes: order.notes ?? null,
         itemsJson: JSON.stringify(order.items),
         cashWith: order.cashWith ?? null,
+        couponCode: order.couponCode ?? null,
+        discount: order.discount ?? null,
         mpPreferenceId: null,
         mpPaymentId: null,
         refundsJson: JSON.stringify(order.refunds),
@@ -428,6 +436,8 @@ type RawOrderRow = {
   deliveredBy: string | null;
   cashWith: number | null;
   collectedAt: string | null;
+  couponCode: string | null;
+  discount: number | null;
 };
 
 function rowToOrder(row: RawOrderRow): Order {
@@ -460,5 +470,7 @@ function rowToOrder(row: RawOrderRow): Order {
     deliveredBy: row.deliveredBy ?? undefined,
     cashWith: row.cashWith ?? undefined,
     collectedAt: row.collectedAt ?? undefined,
+    couponCode: row.couponCode ?? undefined,
+    discount: row.discount ?? undefined,
   };
 }

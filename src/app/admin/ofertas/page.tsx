@@ -1,4 +1,5 @@
 import OfferManager from "@/components/admin/OfferManager";
+import OfferTabs from "@/components/admin/OfferTabs";
 import { listOffers } from "@/lib/offers";
 import { listProducts } from "@/lib/products";
 
@@ -12,7 +13,8 @@ export default async function AdminOfertasPage() {
       <h1 className="font-display text-3xl font-extrabold text-brand-cream">
         Ofertas
       </h1>
-      <p className="mt-1 text-sm text-brand-cream/60">
+      <OfferTabs />
+      <p className="mt-4 text-sm text-brand-cream/60">
         Se cobran solas en la página y en las ventas de mostrador. El 3x2 y el
         2x1 cuentan unidades del mismo producto.
       </p>
