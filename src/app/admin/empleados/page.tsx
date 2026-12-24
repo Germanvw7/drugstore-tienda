@@ -1,4 +1,6 @@
 import StaffManager from "@/components/admin/StaffManager";
+import OwnerManager from "@/components/admin/OwnerManager";
+import { listOwners } from "@/lib/owners";
 import { listStaff } from "@/lib/staff";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +16,16 @@ export default async function AdminStaffPage() {
         cuánto stock hay, ni las ventas, ni los encargos.
       </p>
       <StaffManager staff={await listStaff()} />
+
+      <h2 className="mt-12 font-display text-2xl font-extrabold text-brand-cream">
+        Dueños
+      </h2>
+      <p className="mt-1 text-brand-cream/60">
+        Una clave para cada uno, con acceso a todo el panel. En el historial de
+        stock queda quién hizo cada cambio. La clave principal sigue sirviendo:
+        guárdenla para emergencias.
+      </p>
+      <OwnerManager owners={await listOwners()} />
     </div>
   );
 }

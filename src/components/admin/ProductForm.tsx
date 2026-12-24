@@ -6,9 +6,10 @@ import { useRouter } from "next/navigation";
 import { categories } from "@/data/categories";
 import { StoreId, stores } from "@/data/stores";
 import { shrinkPhoto, uploadPhoto } from "@/lib/upload-photo";
-import { Product } from "@/types";
+import ScanButton from "@/components/ScanButton";
+import { AdminProduct } from "@/types";
 
-export default function ProductForm({ product }: { product?: Product }) {
+export default function ProductForm({ product }: { product?: AdminProduct }) {
   const router = useRouter();
   const isEdit = Boolean(product);
 
@@ -36,6 +37,7 @@ export default function ProductForm({ product }: { product?: Product }) {
   );
   const [active, setActive] = useState(product?.active ?? true);
   const [alcohol, setAlcohol] = useState(product?.alcohol ?? false);
+  const [barcodes, setBarcodes] = useState(product?.barcodes.join(", ") ?? "");
   const [initialStock, setInitialStock] = useState<
     Partial<Record<StoreId, string>>
   >({});
@@ -85,6 +87,7 @@ export default function ProductForm({ product }: { product?: Product }) {
       originalPrice: originalPrice === "" ? undefined : Number(originalPrice),
       active,
       alcohol,
+      barcodes: barcodes.split(/[\s,;]+/).filter(Boolean),
       initialStock: isEdit
         ? undefined
         : stores.flatMap((s) =>
@@ -223,6 +226,38 @@ export default function ProductForm({ product }: { product?: Product }) {
           rows={2}
           className="w-full rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream focus:border-brand-yellow focus:outline-none"
         />
+      </div>
+
+      <div>
+        <label
+          htmlFor="barcodes"
+          className="mb-1 block text-sm font-semibold text-brand-cream/80"
+        >
+          Código de barras
+        </label>
+        <div className="flex gap-2">
+          <input
+            id="barcodes"
+            value={barcodes}
+            onChange={(e) => setBarcodes(e.target.value)}
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="Opcional"
+            className="w-full min-w-0 rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none"
+          />
+          <ScanButton
+            onCode={(code) =>
+              setBarcodes((v) =>
+                v.includes(code)
+                  ? v
+                  : [v.trim(), code].filter(Boolean).join(", ")
+              )
+            }
+          />
+        </div>
+        <p className="mt-1 text-xs text-brand-cream/50">
+          Si cada gusto tiene el suyo, escanealos todos.
+        </p>
       </div>
 
       <div className="grid grid-cols-3 gap-4">

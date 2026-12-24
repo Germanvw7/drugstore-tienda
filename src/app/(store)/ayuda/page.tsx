@@ -77,6 +77,11 @@ export default async function HelpPage() {
       ),
     },
     {
+      question: "¿Qué guardan de mí?",
+      answer:
+        "Los datos que escribís en cada pedido, para prepararlo y entregarlo. En tu teléfono quedan además tus pedidos y favoritos, y en Mis pedidos podés borrarlos. También contamos cuánta gente entra y qué se busca, sin guardar quién fue.",
+    },
+    {
       question: "¿Venden por mayor?",
       answer:
         "Sí. En los productos con precio mayorista, al llegar a la cantidad mínima el precio baja solo en el carrito.",

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { nanoid } from "nanoid";
+import ScanButton from "@/components/ScanButton";
 import { StoreId } from "@/data/stores";
 import {
   formatCurrency,
@@ -142,6 +143,15 @@ export default function SaleRegister({
     });
   }
 
+  /** El lector queda abierto, para pasar un producto atrás de otro. */
+  function scan(code: string): string {
+    const product = products.find((p) => p.barcodes.includes(code));
+    if (!product) return `El código ${code} no está en ningún producto.`;
+    if (product.retailPrice <= 0) return `${product.name}: falta el precio.`;
+    add(product);
+    return `${product.name}: sumado`;
+  }
+
   function setQuantity(id: string, quantity: string) {
     setMessage(null);
     setLines((current) =>
@@ -195,182 +205,187 @@ export default function SaleRegister({
   }
 
   return (
-    <div className="mt-6 grid gap-4 lg:grid-cols-[1fr_1fr_1.1fr] lg:items-start">
-      {sections.map((s) => (
-        <ProductPicker
-          key={s}
-          section={s}
-          products={products.filter((p) => p.section === s)}
-          onAdd={add}
-        />
-      ))}
+    <>
+      <div className="mt-6">
+        <ScanButton onCode={scan} label="Escanear productos" />
+      </div>
+      <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_1fr_1.1fr] lg:items-start">
+        {sections.map((s) => (
+          <ProductPicker
+            key={s}
+            section={s}
+            products={products.filter((p) => p.section === s)}
+            onAdd={add}
+          />
+        ))}
 
-      <section
-        id="venta-actual"
-        aria-label="Venta actual"
-        className="scroll-mt-4 rounded-2xl border border-brand-yellow/40 p-4"
-      >
-        <h2 className="font-display text-lg font-bold text-brand-cream">
-          Venta actual
-        </h2>
+        <section
+          id="venta-actual"
+          aria-label="Venta actual"
+          className="scroll-mt-4 rounded-2xl border border-brand-yellow/40 p-4"
+        >
+          <h2 className="font-display text-lg font-bold text-brand-cream">
+            Venta actual
+          </h2>
 
-        {lines.length === 0 ? (
-          <p className="mt-3 text-sm text-brand-cream/60">
-            Tocá un producto para sumarlo a la venta.
-          </p>
-        ) : (
-          sections.map((s) => {
-            const inSection = priced.filter((l) => l.product.section === s);
-            if (inSection.length === 0) return null;
-            return (
-              <div key={s} className="mt-4">
-                <h3 className="text-sm font-semibold text-brand-cream/60">
-                  {sectionLabel[s]}
-                </h3>
-                <ul className="divide-y divide-brand-yellow/10">
-                  {inSection.map((l) => (
-                    <li key={l.product.id} className="py-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-sm font-semibold text-brand-cream">
-                          {l.product.name}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMessage(null);
-                            setLines((current) =>
-                              current.filter(
-                                (x) => x.product.id !== l.product.id
-                              )
-                            );
-                          }}
-                          aria-label={`Quitar ${l.product.name}`}
-                          className="px-1 text-brand-red"
-                        >
-                          ✕
-                        </button>
-                      </div>
-                      <div className="mt-1 flex items-center justify-between gap-3">
-                        <input
-                          inputMode="decimal"
-                          aria-label={`Cantidad de ${l.product.name}`}
-                          value={l.typed}
-                          onChange={(e) =>
-                            setQuantity(l.product.id, e.target.value)
-                          }
-                          onFocus={(e) => e.target.select()}
-                          className="w-20 rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-1.5 text-center text-brand-cream focus:border-brand-yellow focus:outline-none"
-                        />
-                        <span className="flex-1 text-xs text-brand-cream/70">
-                          × {formatCurrency(l.unitPrice)}
-                          {l.note && (
-                            <span className="ml-1 font-semibold text-brand-yellow">
-                              {l.note}
-                            </span>
-                          )}
-                        </span>
-                        <span className="font-semibold tabular-nums text-brand-cream">
-                          {formatCurrency(l.total)}
-                        </span>
-                      </div>
-                      {!l.valid && (
-                        <p className="mt-1 text-xs text-brand-red">
-                          Ingresá una cantidad mayor a cero.
-                        </p>
-                      )}
-                      {l.short && (
-                        <p className="mt-1 text-xs text-brand-red">
-                          El sistema marca {formatQty(l.product.stock ?? 0)}.
-                        </p>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+          {lines.length === 0 ? (
+            <p className="mt-3 text-sm text-brand-cream/60">
+              Tocá un producto para sumarlo a la venta.
+            </p>
+          ) : (
+            sections.map((s) => {
+              const inSection = priced.filter((l) => l.product.section === s);
+              if (inSection.length === 0) return null;
+              return (
+                <div key={s} className="mt-4">
+                  <h3 className="text-sm font-semibold text-brand-cream/60">
+                    {sectionLabel[s]}
+                  </h3>
+                  <ul className="divide-y divide-brand-yellow/10">
+                    {inSection.map((l) => (
+                      <li key={l.product.id} className="py-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-sm font-semibold text-brand-cream">
+                            {l.product.name}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMessage(null);
+                              setLines((current) =>
+                                current.filter(
+                                  (x) => x.product.id !== l.product.id
+                                )
+                              );
+                            }}
+                            aria-label={`Quitar ${l.product.name}`}
+                            className="px-1 text-brand-red"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                        <div className="mt-1 flex items-center justify-between gap-3">
+                          <input
+                            inputMode="decimal"
+                            aria-label={`Cantidad de ${l.product.name}`}
+                            value={l.typed}
+                            onChange={(e) =>
+                              setQuantity(l.product.id, e.target.value)
+                            }
+                            onFocus={(e) => e.target.select()}
+                            className="w-20 rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-1.5 text-center text-brand-cream focus:border-brand-yellow focus:outline-none"
+                          />
+                          <span className="flex-1 text-xs text-brand-cream/70">
+                            × {formatCurrency(l.unitPrice)}
+                            {l.note && (
+                              <span className="ml-1 font-semibold text-brand-yellow">
+                                {l.note}
+                              </span>
+                            )}
+                          </span>
+                          <span className="font-semibold tabular-nums text-brand-cream">
+                            {formatCurrency(l.total)}
+                          </span>
+                        </div>
+                        {!l.valid && (
+                          <p className="mt-1 text-xs text-brand-red">
+                            Ingresá una cantidad mayor a cero.
+                          </p>
+                        )}
+                        {l.short && (
+                          <p className="mt-1 text-xs text-brand-red">
+                            El sistema marca {formatQty(l.product.stock ?? 0)}.
+                          </p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })
+          )}
+
+          <div className="mt-4 flex items-baseline justify-between border-t border-brand-yellow/15 pt-3 font-display text-xl font-extrabold text-brand-yellow">
+            <span>Total</span>
+            <span className="tabular-nums">{formatCurrency(total)}</span>
+          </div>
+
+          {lines.length > 0 && (
+            <fieldset className="mt-4">
+              <legend className="text-sm font-semibold text-brand-cream/80">
+                ¿Cómo paga?
+              </legend>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {salePayments.map(({ id, label }) => (
+                  <label
+                    key={id}
+                    className={`cursor-pointer rounded-xl border px-3 py-2 text-center text-sm font-semibold focus-within:ring-2 focus-within:ring-brand-yellow ${
+                      payment === id
+                        ? "border-brand-yellow bg-brand-yellow text-brand-ink"
+                        : "border-brand-yellow/20 text-brand-cream/80"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="payment"
+                      checked={payment === id}
+                      onChange={() => setPayment(id)}
+                      className="sr-only"
+                    />
+                    {label}
+                  </label>
+                ))}
               </div>
-            );
-          })
-        )}
+            </fieldset>
+          )}
 
-        <div className="mt-4 flex items-baseline justify-between border-t border-brand-yellow/15 pt-3 font-display text-xl font-extrabold text-brand-yellow">
-          <span>Total</span>
-          <span className="tabular-nums">{formatCurrency(total)}</span>
-        </div>
+          {message && (
+            <p
+              role={message.kind === "ok" ? "status" : "alert"}
+              className={`mt-3 text-sm ${
+                message.kind === "ok"
+                  ? "text-green-400 light:text-green-700"
+                  : "text-brand-red"
+              }`}
+            >
+              {message.text}
+            </p>
+          )}
+
+          {message?.kind === "short" ? (
+            <button
+              type="button"
+              disabled={!canSave}
+              onClick={() => save(true)}
+              className="mt-3 w-full rounded-full border border-brand-red py-3 font-display font-bold text-brand-red disabled:opacity-50"
+            >
+              Vender igual y recontar después
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={!canSave}
+              onClick={() => save(false)}
+              className="mt-3 w-full rounded-full bg-brand-yellow py-3 font-display font-bold text-brand-ink disabled:opacity-50"
+            >
+              {saving ? "Registrando..." : "Registrar venta"}
+            </button>
+          )}
+        </section>
 
         {lines.length > 0 && (
-          <fieldset className="mt-4">
-            <legend className="text-sm font-semibold text-brand-cream/80">
-              ¿Cómo paga?
-            </legend>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              {salePayments.map(({ id, label }) => (
-                <label
-                  key={id}
-                  className={`cursor-pointer rounded-xl border px-3 py-2 text-center text-sm font-semibold focus-within:ring-2 focus-within:ring-brand-yellow ${
-                    payment === id
-                      ? "border-brand-yellow bg-brand-yellow text-brand-ink"
-                      : "border-brand-yellow/20 text-brand-cream/80"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="payment"
-                    checked={payment === id}
-                    onChange={() => setPayment(id)}
-                    className="sr-only"
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        )}
-
-        {message && (
-          <p
-            role={message.kind === "ok" ? "status" : "alert"}
-            className={`mt-3 text-sm ${
-              message.kind === "ok"
-                ? "text-green-400 light:text-green-700"
-                : "text-brand-red"
-            }`}
+          <a
+            href="#venta-actual"
+            className="sticky bottom-3 z-10 flex items-center justify-between rounded-full bg-brand-yellow px-5 py-3 font-display font-bold text-brand-ink shadow-lg lg:hidden"
           >
-            {message.text}
-          </p>
+            <span>
+              Ver venta ({lines.length}{" "}
+              {lines.length === 1 ? "producto" : "productos"})
+            </span>
+            <span className="tabular-nums">{formatCurrency(total)}</span>
+          </a>
         )}
-
-        {message?.kind === "short" ? (
-          <button
-            type="button"
-            disabled={!canSave}
-            onClick={() => save(true)}
-            className="mt-3 w-full rounded-full border border-brand-red py-3 font-display font-bold text-brand-red disabled:opacity-50"
-          >
-            Vender igual y recontar después
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled={!canSave}
-            onClick={() => save(false)}
-            className="mt-3 w-full rounded-full bg-brand-yellow py-3 font-display font-bold text-brand-ink disabled:opacity-50"
-          >
-            {saving ? "Registrando..." : "Registrar venta"}
-          </button>
-        )}
-      </section>
-
-      {lines.length > 0 && (
-        <a
-          href="#venta-actual"
-          className="sticky bottom-3 z-10 flex items-center justify-between rounded-full bg-brand-yellow px-5 py-3 font-display font-bold text-brand-ink shadow-lg lg:hidden"
-        >
-          <span>
-            Ver venta ({lines.length}{" "}
-            {lines.length === 1 ? "producto" : "productos"})
-          </span>
-          <span className="tabular-nums">{formatCurrency(total)}</span>
-        </a>
-      )}
-    </div>
+      </div>
+    </>
   );
 }

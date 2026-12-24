@@ -116,7 +116,8 @@ export default async function StockHistoryPage({
                       )}
                     {m.staffName && (
                       <p className="text-xs text-brand-cream/60">
-                        Lo cargó {m.staffName}
+                        {m.type === "ingreso" ? "Lo cargó" : "Por"}{" "}
+                        {m.staffName}
                       </p>
                     )}
                     {m.note && (

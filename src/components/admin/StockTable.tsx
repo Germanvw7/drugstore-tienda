@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import StockActionForm, {
   StockAction,
 } from "@/components/admin/StockActionForm";
+import ScanButton from "@/components/ScanButton";
 import { categories } from "@/data/categories";
 import { StoreId } from "@/data/stores";
 import { formatQty } from "@/lib/quantity";
 import { matchesSearch } from "@/lib/search";
+import { send } from "@/lib/send";
 import { StoreProduct } from "@/types";
 
 type Filter = "todos" | "sin_contar" | "bajos";
@@ -52,7 +55,12 @@ export default function StockTable({
   otherStore: { id: StoreId; address: string };
   otherStock: Record<string, number | null>;
 }) {
+  const router = useRouter();
   const [search, setSearch] = useState("");
+  // Un código que todavía no es de ningún producto.
+  const [newCode, setNewCode] = useState<string | null>(null);
+  const [scanned, setScanned] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("todos");
   const [open, setOpen] = useState<{ id: string; action: StockAction } | null>(
     null
@@ -62,7 +70,7 @@ export default function StockTable({
   const low = products.filter(isLow).length;
   const visible = products.filter(
     (p) =>
-      matchesSearch(p.name, search) &&
+      (scanned ? p.id === scanned : matchesSearch(p.name, search)) &&
       (filter === "todos" ||
         (filter === "sin_contar" ? p.stock === null : isLow(p)) ||
         // La fila abierta no desaparece mientras se está usando.
@@ -74,6 +82,33 @@ export default function StockTable({
     { value: "sin_contar", label: `Sin contar (${uncounted})` },
     { value: "bajos", label: `Bajo el mínimo (${low})` },
   ];
+
+  function scan(code: string) {
+    const known = products.find((p) => p.barcodes.includes(code));
+    setError(null);
+    setFilter("todos");
+    setSearch("");
+    setNewCode(known ? null : code);
+    setScanned(known?.id ?? null);
+    if (known) setOpen({ id: known.id, action: "conteo" });
+  }
+
+  async function link(product: StoreProduct) {
+    setError(null);
+    try {
+      await send("/api/admin/barcodes", "POST", {
+        code: newCode,
+        productId: product.id,
+      });
+      setNewCode(null);
+      setSearch("");
+      setScanned(product.id);
+      setOpen({ id: product.id, action: "conteo" });
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Ocurrió un error.");
+    }
+  }
 
   function toggle(id: string, action: StockAction) {
     setOpen((current) =>
@@ -101,15 +136,55 @@ export default function StockTable({
             </button>
           ))}
         </div>
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Buscar producto..."
-          aria-label="Buscar producto"
-          className="w-full rounded-full border border-brand-yellow/20 bg-brand-black-soft px-4 py-2 text-sm text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none sm:w-64"
-        />
+        <div className="flex gap-2">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setScanned(null);
+            }}
+            placeholder="Buscar producto..."
+            aria-label="Buscar producto"
+            className="w-full rounded-full border border-brand-yellow/20 bg-brand-black-soft px-4 py-2 text-sm text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none sm:w-64"
+          />
+          <ScanButton onCode={scan} />
+        </div>
       </div>
+
+      {newCode && (
+        <div
+          role="status"
+          className="mt-4 rounded-xl border border-brand-yellow/40 px-4 py-3 text-sm text-brand-cream"
+        >
+          El código {newCode} es nuevo. Buscá el producto por su nombre y tocá
+          “Es este”.{" "}
+          <button
+            type="button"
+            onClick={() => setNewCode(null)}
+            className="font-semibold text-brand-yellow"
+          >
+            Cancelar
+          </button>
+        </div>
+      )}
+      {scanned && (
+        <button
+          type="button"
+          onClick={() => {
+            setScanned(null);
+            setOpen(null);
+          }}
+          className="mt-4 text-sm font-semibold text-brand-yellow"
+        >
+          ← Ver todos
+        </button>
+      )}
+      {error && (
+        <p role="alert" className="mt-4 text-sm text-brand-red">
+          {error}
+        </p>
+      )}
 
       {visible.length === 0 ? (
         <p className="mt-8 text-brand-cream/60">
@@ -149,6 +224,15 @@ export default function StockTable({
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    {newCode && (
+                      <button
+                        type="button"
+                        onClick={() => link(p)}
+                        className="rounded-full bg-brand-yellow px-3 py-1.5 text-sm font-bold text-brand-ink"
+                      >
+                        Es este
+                      </button>
+                    )}
                     {actions.map((a) => {
                       const active =
                         open?.id === p.id && open.action === a.value;

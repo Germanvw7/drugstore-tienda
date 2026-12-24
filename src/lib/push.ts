@@ -4,6 +4,7 @@ import { formatWanted } from "@/lib/business-day";
 import { db, transaction } from "@/lib/db";
 import { deliveryLabel } from "@/lib/order-labels";
 import { getOrder } from "@/lib/orders";
+import { currentOwner } from "@/lib/owners";
 import { hashPassword, matchesPassword } from "@/lib/password";
 import { formatCurrency, netTotal } from "@/lib/price";
 import { listStockAlerts } from "@/lib/stock";
@@ -84,17 +85,18 @@ export async function deletePushTargets(sessionHash: string) {
 
 export async function saveOwnerDevice(target: PushTarget) {
   await db.run(
-    `INSERT INTO owner_devices (endpoint, p256dh, auth, passwordHash, expiresAt)
-       VALUES (?, ?, ?, ?, ?)
+    `INSERT INTO owner_devices (endpoint, p256dh, auth, passwordHash, expiresAt, ownerId)
+       VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT (endpoint) DO UPDATE SET p256dh = excluded.p256dh,
        auth = excluded.auth, passwordHash = excluded.passwordHash,
-       expiresAt = excluded.expiresAt`,
+       expiresAt = excluded.expiresAt, ownerId = excluded.ownerId`,
     [
       target.endpoint,
       target.p256dh,
       target.auth,
       await hashPassword(process.env.ADMIN_PASSWORD ?? ""),
       new Date(Date.now() + OWNER_DEVICE_MS).toISOString(),
+      (await currentOwner())?.id ?? null,
     ]
   );
 }

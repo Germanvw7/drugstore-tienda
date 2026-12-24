@@ -29,7 +29,7 @@ export default function AdminNav() {
     { href: "/admin/pedidos", label: "Pedidos" },
     { href: "/admin/horarios", label: "Horarios" },
     { href: "/admin/envios", label: "Envíos" },
-    { href: "/admin/empleados", label: "Empleados" },
+    { href: "/admin/empleados", label: "Accesos" },
   ];
 
   return (

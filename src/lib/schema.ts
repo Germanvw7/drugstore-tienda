@@ -4,7 +4,7 @@ import type { Db } from "@/lib/db";
 
 // Hay que subirla con cada cambio de tablas o de catálogo: mientras coincida
 // con la guardada en la base, no se vuelve a revisar nada.
-const SCHEMA_VERSION = 18;
+const SCHEMA_VERSION = 19;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)`,
@@ -130,6 +130,25 @@ const TABLES = [
     active INTEGER NOT NULL,
     createdAt TEXT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS owners (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    nameKey TEXT NOT NULL UNIQUE,
+    passwordHash TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS barcodes (
+    code TEXT PRIMARY KEY,
+    productId TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_barcodes_product ON barcodes (productId)`,
+  // Solo cuentas por día: no guarda quién fue.
+  `CREATE TABLE IF NOT EXISTS visits (
+    day TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    key TEXT NOT NULL DEFAULT '',
+    count INTEGER NOT NULL,
+    PRIMARY KEY (day, kind, key)
+  )`,
   `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS withdrawals (
     code TEXT PRIMARY KEY,
@@ -250,6 +269,7 @@ const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
   ["orders", "couponCode", "TEXT"],
   ["orders", "discount", "REAL"],
   ["orders", "wantedAt", "TEXT"],
+  ["owner_devices", "ownerId", "TEXT"],
 ];
 
 async function savedVersion(db: Db): Promise<number> {

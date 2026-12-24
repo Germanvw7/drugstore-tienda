@@ -1,6 +1,7 @@
 import { db, transaction } from "@/lib/db";
 import { storeAddress, StoreId, stores } from "@/data/stores";
 import { addExpiration } from "@/lib/expirations";
+import { currentOwner } from "@/lib/owners";
 import { formatQty, roundQty } from "@/lib/quantity";
 import { sectionOf } from "@/lib/sections";
 import {
@@ -47,6 +48,10 @@ async function applyMovement(
   next: number,
   extra: { note?: string; refId?: string; staffName?: string } = {}
 ) {
+  // Un pedido lo hace el cliente, aunque ese teléfono sea el de un dueño.
+  const byCustomer = type === "pedido" || type === "pedido_cancelado";
+  const author =
+    extra.staffName ?? (byCustomer ? null : (await currentOwner())?.name);
   await db.run(
     `INSERT INTO product_stock (productId, storeId, stock) VALUES (?, ?, ?)
      ON CONFLICT (productId, storeId) DO UPDATE SET stock = excluded.stock`,
@@ -65,7 +70,7 @@ async function applyMovement(
       next,
       extra.note ?? null,
       extra.refId ?? null,
-      extra.staffName ?? null,
+      author ?? null,
     ]
   );
 }

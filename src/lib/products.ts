@@ -34,9 +34,14 @@ type ProductRow = {
   photoVersion: string | null;
   unitsPerBox: number | null;
   cost: number | null;
+  barcodes: string | null;
   createdAt: string;
   updatedAt: string;
 };
+
+const BARCODES = `(
+  SELECT GROUP_CONCAT(code) FROM barcodes WHERE productId = products.id
+)`;
 
 // Suma a cada producto en qué locales está agotado y su oferta de hoy.
 function selectProducts(): string {
@@ -53,6 +58,7 @@ function selectProducts(): string {
       SELECT GROUP_CONCAT(storeId) FROM product_stock
       WHERE productId = products.id AND stock <= 0
     ) AS soldOutAt,
+    ${BARCODES} AS barcodes,
     ${offer("COALESCE(o.percent, o.kind)")} AS promo,
     ${offer("o.endsOn")} AS promoUntil
     FROM products`;
@@ -91,6 +97,7 @@ function rowToAdminProduct(row: ProductRow): AdminProduct {
     section: sectionOf(row.category),
     unitsPerBox: row.unitsPerBox ?? undefined,
     cost: row.cost ?? undefined,
+    barcodes: row.barcodes?.split(",") ?? [],
     alertName: row.alertName ?? undefined,
   };
 }
@@ -133,9 +140,13 @@ export async function listActiveProducts(): Promise<Product[]> {
 
 /** Para que un empleado elija qué llegó: sin precios ni cantidades. */
 export async function listStaffProducts(): Promise<StaffProduct[]> {
-  return db.all<StaffProduct>(
-    `SELECT id, name, unit, unitsPerBox FROM products ORDER BY name COLLATE NOCASE`
+  const rows = await db.all<
+    Omit<StaffProduct, "barcodes"> & { barcodes: string | null }
+  >(
+    `SELECT id, name, unit, unitsPerBox, ${BARCODES} AS barcodes
+       FROM products ORDER BY name COLLATE NOCASE`
   );
+  return rows.map((r) => ({ ...r, barcodes: r.barcodes?.split(",") ?? [] }));
 }
 
 /** Con las cantidades de un local: solo para el panel. */
@@ -308,5 +319,6 @@ export async function deleteProduct(id: string): Promise<void> {
     await db.run(`DELETE FROM supplier_products WHERE productId = ?`, [id]);
     await db.run(`DELETE FROM stock_requests WHERE productId = ?`, [id]);
     await db.run(`DELETE FROM expirations WHERE productId = ?`, [id]);
+    await db.run(`DELETE FROM barcodes WHERE productId = ?`, [id]);
   });
 }

@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import ProductCard from "@/components/ProductCard";
 import { categories } from "@/data/categories";
 import { stores } from "@/data/stores";
 import { isOnOffer, shelfPrice } from "@/lib/price";
 import { searchProducts } from "@/lib/search";
+import { trackSearch } from "@/lib/track";
 import { isSoldOut, useShop } from "@/lib/shop-store";
 import { Product } from "@/types";
 
@@ -50,6 +51,12 @@ export default function ProductsBrowser({
     );
     return sort ? found.sort(compare[sort]) : found;
   }, [products, search, category, onlyOnSale, onlyInStock, storeId, sort]);
+
+  useEffect(() => {
+    if (search) {
+      trackSearch(search, searchProducts(products, search).length > 0);
+    }
+  }, [products, search]);
 
   function clearFilters() {
     setCategory("todas");

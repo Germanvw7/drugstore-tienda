@@ -1,4 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { parseBarcodes } from "@/lib/barcode";
+import { BarcodeError, setBarcodes } from "@/lib/barcodes";
+import { transaction } from "@/lib/db";
 import { deleteProduct, getProductById, updateProduct } from "@/lib/products";
 import { parseProductInput } from "@/lib/validate-product";
 
@@ -35,8 +38,26 @@ export async function PUT(
     );
   }
 
-  const product = await updateProduct(id, input);
-  return NextResponse.json({ product });
+  const barcodes = parseBarcodes(body.barcodes);
+  if (barcodes === null) {
+    return NextResponse.json(
+      { error: "Un código de barras tiene 8, 12, 13 o 14 números." },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const product = await transaction(async () => {
+      if (barcodes) await setBarcodes(id, barcodes);
+      return updateProduct(id, input);
+    });
+    return NextResponse.json({ product });
+  } catch (err) {
+    if (err instanceof BarcodeError) {
+      return NextResponse.json({ error: err.message }, { status: 409 });
+    }
+    throw err;
+  }
 }
 
 export async function DELETE(

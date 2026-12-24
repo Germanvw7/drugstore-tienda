@@ -57,6 +57,13 @@ Encargos se manejan por local, con un selector arriba. Desde ahí podés:
 - **Horarios**: el de todas las semanas y el de un día puntual (hoy, un feriado),
   por local o para los dos. La tienda muestra si cada local está abierto; con el
   local cerrado se puede pedir igual y avisa cuándo abre.
+- **Accesos**: los empleados y una clave para cada dueño. Quitar un acceso
+  cierra sus sesiones en el momento. `ADMIN_PASSWORD` sigue entrando siempre.
+- **Código de barras**: “Escanear” abre la cámara en Stock, Ventas, la carga de
+  mercadería y el formulario de producto. Un código nuevo se asigna en el
+  momento. La cámara solo funciona con https (o en `localhost`).
+- **Visitas** (dentro de Ventas): cuánta gente entra, hasta qué paso llega y qué
+  busca sin encontrar. Son cuentas por día, sin datos de quién fue.
 - **Envíos**: si se hacen o no, cuánto cuestan, desde cuánto son gratis, compra
   mínima y barrios con su precio. Con barrios cargados solo se envía a esos.
 - **Arrepentimientos** (dentro de Pedidos): los clientes que usaron el botón de

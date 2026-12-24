@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isStoreId, StoreId } from "@/data/stores";
+import { parseBarcodes } from "@/lib/barcode";
+import { BarcodeError, setBarcodes } from "@/lib/barcodes";
 import { transaction } from "@/lib/db";
 import { parseQty } from "@/lib/quantity";
 import { setCount } from "@/lib/stock";
@@ -23,6 +25,14 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const barcodes = parseBarcodes(body.barcodes);
+  if (barcodes === null) {
+    return NextResponse.json(
+      { error: "Un código de barras tiene 8, 12, 13 o 14 números." },
+      { status: 400 }
+    );
+  }
+
   const counts: { storeId: StoreId; quantity: number }[] = [];
   for (const c of Array.isArray(body.initialStock) ? body.initialStock : []) {
     const quantity = parseQty(c?.quantity, "zero");
@@ -35,12 +45,20 @@ export async function POST(req: NextRequest) {
     counts.push({ storeId: c.storeId, quantity });
   }
 
-  const product = await transaction(async () => {
-    const created = await createProduct(input);
-    for (const c of counts) {
-      await setCount(created.id, c.storeId, c.quantity, "Cantidad inicial");
+  try {
+    const product = await transaction(async () => {
+      const created = await createProduct(input);
+      if (barcodes) await setBarcodes(created.id, barcodes);
+      for (const c of counts) {
+        await setCount(created.id, c.storeId, c.quantity, "Cantidad inicial");
+      }
+      return created;
+    });
+    return NextResponse.json({ product }, { status: 201 });
+  } catch (err) {
+    if (err instanceof BarcodeError) {
+      return NextResponse.json({ error: err.message }, { status: 409 });
     }
-    return created;
-  });
-  return NextResponse.json({ product }, { status: 201 });
+    throw err;
+  }
 }

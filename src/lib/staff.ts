@@ -15,6 +15,16 @@ export const MIN_STAFF_PASSWORD = 6;
 const MAX_FAILURES = 5;
 const LOCK_MS = 5 * 60 * 1000;
 
+/** Entre empleados y dueños: el historial de stock los distingue por nombre. */
+export async function nameTaken(nameKey: string): Promise<boolean> {
+  const row = await db.get(
+    `SELECT 1 FROM staff WHERE nameKey = ?
+       UNION SELECT 1 FROM owners WHERE nameKey = ?`,
+    [nameKey, nameKey]
+  );
+  return Boolean(row);
+}
+
 /** Error con un mensaje pensado para mostrarle a la persona. */
 export class StaffError extends Error {}
 
@@ -44,8 +54,8 @@ export async function createStaff(
   await transaction(async () => {
     // Sin distinguir mayúsculas ni acentos: "José" y "jose" son el mismo.
     const nameKey = slugify(name);
-    if (await db.get(`SELECT 1 FROM staff WHERE nameKey = ?`, [nameKey])) {
-      throw new StaffError("Ya hay un empleado con ese nombre.");
+    if (await nameTaken(nameKey)) {
+      throw new StaffError("Ya hay alguien con ese nombre.");
     }
     await db.run(
       `INSERT INTO staff (id, name, nameKey, storeId, passwordHash) VALUES (?, ?, ?, ?, ?)`,

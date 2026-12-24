@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  ADMIN_SESSION_COOKIE,
-  checkAdminPassword,
-  createSessionToken,
-} from "@/lib/admin-auth";
+import { ADMIN_SESSION_COOKIE } from "@/lib/admin-auth";
+import { loginOwner } from "@/lib/owners";
 import { clearHits, clientIp, hit } from "@/lib/rate-limit";
 
 const MAX_FAILURES = 5;
@@ -32,7 +29,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (typeof password !== "string" || !checkAdminPassword(password)) {
+  const token =
+    typeof password === "string" ? await loginOwner(password) : null;
+  if (!token) {
     return NextResponse.json(
       { error: "Contraseña incorrecta." },
       { status: 401 }
@@ -40,7 +39,6 @@ export async function POST(req: NextRequest) {
   }
 
   await clearHits(key);
-  const token = await createSessionToken();
   const res = NextResponse.json({ ok: true });
   res.cookies.set(ADMIN_SESSION_COOKIE, token, {
     httpOnly: true,

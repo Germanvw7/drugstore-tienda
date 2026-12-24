@@ -4,6 +4,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import CartDrawer from "@/components/CartDrawer";
 import WhatsAppFloatButton from "@/components/WhatsAppFloatButton";
+import VisitTracker from "@/components/VisitTracker";
 import HoursProvider from "@/components/HoursProvider";
 import { getDeliverySettings } from "@/lib/delivery";
 import { getSchedules } from "@/lib/store-hours";
@@ -41,6 +42,7 @@ export default async function StoreLayout({
         delivery={delivery}
       />
       <WhatsAppFloatButton />
+      <VisitTracker />
     </HoursProvider>
   );
 }

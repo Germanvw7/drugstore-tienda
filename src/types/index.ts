@@ -61,6 +61,7 @@ export type StockSection = "mercaderia" | "descartables";
 export type AdminProduct = Product & {
   section: StockSection;
   unitsPerBox?: number; // de la última carga por caja
+  barcodes: string[]; // puede tener varios, por ejemplo uno por gusto
   cost?: number; // lo que les cuesta a los dueños
   alertName?: string; // en plural, para el aviso: "cajas de pizza"
 };
@@ -411,7 +412,11 @@ export type StaffProduct = {
   name: string;
   unit: string;
   unitsPerBox: number | null;
+  barcodes: string[];
 };
+
+/** Uno de los dueños, con su propia clave del panel. */
+export type Owner = { id: string; name: string };
 
 /** Una carga hecha por un empleado. */
 export type StaffLoad = {

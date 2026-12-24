@@ -8,6 +8,7 @@ import AmountFields, {
   amountTotal,
   emptyAmount,
 } from "@/components/AmountFields";
+import ScanButton from "@/components/ScanButton";
 import { formatQty } from "@/lib/quantity";
 import { send } from "@/lib/send";
 import { slugify } from "@/lib/slug";
@@ -18,6 +19,8 @@ export default function LoadForm({ products }: { products: StaffProduct[] }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [product, setProduct] = useState<StaffProduct | null>(null);
+  // Un código que todavía no es de ningún producto: queda en el que elija.
+  const [newCode, setNewCode] = useState<string | null>(null);
   const [expiresOn, setExpiresOn] = useState("");
   const [amount, setAmount] = useState(() => emptyAmount());
   // Si se corta la conexión y se reintenta, el mismo id evita sumar dos veces.
@@ -41,6 +44,13 @@ export default function LoadForm({ products }: { products: StaffProduct[] }) {
     setSaved(null);
   }
 
+  function scan(code: string) {
+    const known = products.find((p) => p.barcodes.includes(code));
+    setSaved(null);
+    setNewCode(known ? null : code);
+    if (known) choose(known);
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!product || total === null) return;
@@ -52,7 +62,9 @@ export default function LoadForm({ products }: { products: StaffProduct[] }) {
         productId: product.id,
         ...amountBody(amount),
         expiresOn,
+        barcode: newCode ?? undefined,
       });
+      setNewCode(null);
       setSaved(`Listo: se sumaron ${formatQty(total)} de ${product.name}.`);
       setProduct(null);
       setSearch("");
@@ -82,6 +94,11 @@ export default function LoadForm({ products }: { products: StaffProduct[] }) {
             Elegir otro
           </button>
         </div>
+        {newCode && (
+          <p className="mb-4 text-sm text-brand-cream/70">
+            El código {newCode} queda guardado para este producto.
+          </p>
+        )}
         <AmountFields value={amount} onChange={setAmount} />
         <label className="mt-4 block text-sm font-semibold text-brand-cream/80">
           Vence (opcional)
@@ -122,14 +139,33 @@ export default function LoadForm({ products }: { products: StaffProduct[] }) {
           {saved}
         </p>
       )}
-      <input
-        type="search"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        aria-label="Buscar el producto que llegó"
-        placeholder="¿Qué llegó? Ej.: alfajor"
-        className="w-full rounded-full border border-brand-yellow/30 bg-brand-black-soft px-5 py-3 text-brand-cream placeholder:text-brand-cream/50 focus:border-brand-yellow focus:outline-none"
-      />
+      {newCode && (
+        <div
+          role="status"
+          className="mb-3 rounded-xl border border-brand-yellow/40 px-4 py-3 text-sm text-brand-cream"
+        >
+          El código {newCode} es nuevo. Buscá el producto por su nombre y queda
+          guardado.{" "}
+          <button
+            type="button"
+            onClick={() => setNewCode(null)}
+            className="font-semibold text-brand-yellow"
+          >
+            Cancelar
+          </button>
+        </div>
+      )}
+      <div className="flex gap-2">
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          aria-label="Buscar el producto que llegó"
+          placeholder="¿Qué llegó? Ej.: alfajor"
+          className="min-w-0 w-full rounded-full border border-brand-yellow/30 bg-brand-black-soft px-5 py-3 text-brand-cream placeholder:text-brand-cream/50 focus:border-brand-yellow focus:outline-none"
+        />
+        <ScanButton onCode={scan} />
+      </div>
       {term && matches.length === 0 && (
         <p className="mt-4 text-sm text-brand-cream/60">
           No está en la lista. Pedile al dueño que lo agregue.
