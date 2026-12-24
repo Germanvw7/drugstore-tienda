@@ -1,7 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { isStoreId } from "@/data/stores";
 import { isSalePayment } from "@/lib/order-labels";
 import { parseQty } from "@/lib/quantity";
+import { notifyLowStock } from "@/lib/push";
 import { createSale } from "@/lib/sales";
 import { ShortStockError, StockError } from "@/lib/stock";
 
@@ -50,6 +51,7 @@ export async function POST(req: NextRequest) {
       body.allowNegative === true,
       paymentMethod
     );
+    after(notifyLowStock);
     return NextResponse.json({ sale });
   } catch (err) {
     if (err instanceof StockError) {

@@ -4,7 +4,7 @@ import type { Db } from "@/lib/db";
 
 // Hay que subirla con cada cambio de tablas o de catálogo: mientras coincida
 // con la guardada en la base, no se vuelve a revisar nada.
-const SCHEMA_VERSION = 15;
+const SCHEMA_VERSION = 16;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)`,
@@ -110,6 +110,14 @@ const TABLES = [
     auth TEXT NOT NULL,
     sessionHash TEXT NOT NULL
   )`,
+  // Celulares de los dueños. La clave va con hash: si la cambian, no sirven más.
+  `CREATE TABLE IF NOT EXISTS owner_devices (
+    endpoint TEXT PRIMARY KEY,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    passwordHash TEXT NOT NULL,
+    expiresAt TEXT NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS rate_limits (
     key TEXT PRIMARY KEY,
     count INTEGER NOT NULL,
@@ -201,6 +209,7 @@ const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
   ["products", "cost", "REAL"],
   ["orders", "costsJson", "TEXT"],
   ["offers", "endsOn", "TEXT"],
+  ["product_stock", "alertedAt", "TEXT"],
 ];
 
 async function savedVersion(db: Db): Promise<number> {

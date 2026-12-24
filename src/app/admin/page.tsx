@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import AutoRefresh from "@/components/AutoRefresh";
+import PushToggle from "@/components/PushToggle";
 import { storeAddress, stores } from "@/data/stores";
 import {
   addDays,
@@ -16,6 +17,7 @@ import { storeStatus } from "@/lib/hours";
 import { getSchedules } from "@/lib/store-hours";
 import { dayTotals } from "@/lib/sales";
 import { listExpirations, soonLimit } from "@/lib/expirations";
+import { vapidKeys } from "@/lib/push";
 import { listStockAlerts } from "@/lib/stock";
 import { listWaitedProducts } from "@/lib/stock-requests";
 import { OrderStatus } from "@/types";
@@ -84,6 +86,7 @@ export default async function AdminHomePage() {
       <p className="text-brand-cream/60 first-letter:uppercase">
         {formatDay(today)}
       </p>
+      <PushToggle area="admin" publicKey={(await vapidKeys()).publicKey} />
 
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         <Card title="Pedidos por entregar">

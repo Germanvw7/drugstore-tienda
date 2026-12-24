@@ -1,23 +1,12 @@
-import {
-  createHash,
-  randomBytes,
-  scrypt as scryptCallback,
-  timingSafeEqual,
-} from "node:crypto";
-import { promisify } from "node:util";
+import { createHash, randomBytes } from "node:crypto";
 import { nanoid } from "nanoid";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { StoreId } from "@/data/stores";
 import { db, transaction } from "@/lib/db";
+import { hashPassword, matchesPassword } from "@/lib/password";
 import { slugify } from "@/lib/slug";
 import { Staff } from "@/types";
-
-const scrypt = promisify(scryptCallback) as (
-  password: string,
-  salt: string,
-  length: number
-) => Promise<Buffer>;
 
 export const STAFF_COOKIE = "staff_session";
 export const STAFF_SESSION_SECONDS = 60 * 60 * 24 * 30;
@@ -34,19 +23,6 @@ type StaffRow = Staff & {
   failures: number;
   lockedUntil: string | null;
 };
-
-async function hashPassword(password: string): Promise<string> {
-  const salt = randomBytes(16).toString("hex");
-  return `${salt}:${(await scrypt(password, salt, 32)).toString("hex")}`;
-}
-
-async function matches(password: string, saved: string): Promise<boolean> {
-  const [salt, hash] = saved.split(":");
-  return timingSafeEqual(
-    await scrypt(password, salt, 32),
-    Buffer.from(hash, "hex")
-  );
-}
 
 /** En la base queda solo la huella: con una copia no se puede entrar. */
 function fingerprint(token: string): string {
@@ -117,7 +93,7 @@ export async function loginStaff(
     );
   }
 
-  if (!(await matches(password, row.passwordHash))) {
+  if (!(await matchesPassword(password, row.passwordHash))) {
     await db.run(
       `UPDATE staff SET
          lockedUntil = CASE WHEN failures + 1 >= ? THEN ? ELSE NULL END,

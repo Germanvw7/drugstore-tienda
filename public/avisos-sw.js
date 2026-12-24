@@ -1,4 +1,6 @@
-// Muestra en el celular del empleado los avisos de pedidos nuevos.
+// Muestra los avisos en el celular. Lo usan /equipo y /admin, por separado.
+const area = new URL(self.registration.scope).pathname;
+
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) =>
   event.waitUntil(self.clients.claim())
@@ -21,7 +23,7 @@ self.addEventListener("push", (event) => {
       self.clients
         .matchAll({ type: "window" })
         .then((windows) =>
-          windows.forEach((w) => w.postMessage("pedido-nuevo"))
+          windows.forEach((w) => w.postMessage("aviso"))
         ),
     ])
   );
@@ -33,7 +35,7 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: "window" }).then(async (windows) => {
       const open = windows.find((w) =>
-        new URL(w.url).pathname.startsWith("/equipo")
+        new URL(w.url).pathname.startsWith(area)
       );
       if (!open) return self.clients.openWindow(url);
       await open.focus();

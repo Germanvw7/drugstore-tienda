@@ -100,6 +100,10 @@ clave. Entra por `/equipo` y solo puede:
 No ve cantidades de stock, ventas, encargos ni precios de cada producto.
 Quitarle el acceso o cambiarle la clave cierra sus sesiones abiertas.
 
+Los dueños tienen un botón de avisos en “Hoy”: les avisa de los pedidos de los dos
+locales y, una vez por producto, de lo que baja de su mínimo. Salir del panel
+o cambiar la clave corta los avisos.
+
 ## Menú de categorías y Ofertas
 
 En el header de la tienda (desktop), el botón **"Categorías"** abre un menú

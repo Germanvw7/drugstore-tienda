@@ -10,7 +10,7 @@ import { isStoreId, StoreId } from "@/data/stores";
 import { storeInfo } from "@/data/store-info";
 import { pricedProduct, priceLine } from "@/lib/price";
 import { createPreference } from "@/lib/mercadopago";
-import { notifyOrder } from "@/lib/push";
+import { notifyLowStock, notifyOrder } from "@/lib/push";
 import { listActiveProducts } from "@/lib/products";
 import { ShortStockError } from "@/lib/stock";
 import {
@@ -244,6 +244,9 @@ export async function POST(req: NextRequest) {
     throw err;
   }
 
+  // Los avisos salen después de contestar: el cliente no espera por esto.
+  after(notifyLowStock);
+
   if (body.paymentMethod === "mercadopago") {
     try {
       const baseUrl =
@@ -271,7 +274,6 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // Se avisa después de contestar: el cliente no espera por esto.
   after(() => notifyOrder(order.id));
   return NextResponse.json({ orderId: order.id });
 }

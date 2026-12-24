@@ -1,7 +1,7 @@
 import Link from "next/link";
 import AutoRefresh from "@/components/AutoRefresh";
 import PaymentNotice from "@/components/equipo/PaymentNotice";
-import PushToggle from "@/components/equipo/PushToggle";
+import PushToggle from "@/components/PushToggle";
 import { formatDateTime } from "@/lib/business-day";
 import { deliveryLabel } from "@/lib/order-labels";
 import { listStaffOrders } from "@/lib/preparation";
@@ -28,7 +28,7 @@ export default async function StaffOrdersPage() {
       <h1 className="font-display text-2xl font-extrabold text-brand-cream">
         Pedidos
       </h1>
-      <PushToggle publicKey={(await vapidKeys()).publicKey} />
+      <PushToggle area="equipo" publicKey={(await vapidKeys()).publicKey} />
       {orders.length === 0 && (
         <p className="mt-6 text-brand-cream/60">
           No hay pedidos pendientes. Los nuevos aparecen acá solos.

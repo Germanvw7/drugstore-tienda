@@ -3,6 +3,9 @@ import { StoreId, storeAddress } from "@/data/stores";
 import { db, transaction } from "@/lib/db";
 import { deliveryLabel } from "@/lib/order-labels";
 import { getOrder } from "@/lib/orders";
+import { hashPassword, matchesPassword } from "@/lib/password";
+import { formatCurrency, netTotal } from "@/lib/price";
+import { listStockAlerts } from "@/lib/stock";
 
 export type PushTarget = { endpoint: string; p256dh: string; auth: string };
 type VapidKeys = { publicKey: string; privateKey: string };
@@ -10,6 +13,8 @@ type VapidKeys = { publicKey: string; privateKey: string };
 const SEND_TIMEOUT_MS = 8000;
 // Un aviso de hace más de una hora ya no sirve: el pedido está en la lista.
 const TTL_SECONDS = 60 * 60;
+// Se renueva cada vez que el dueño abre el panel en ese celular.
+const OWNER_DEVICE_MS = 60 * 24 * 60 * 60 * 1000;
 
 /** Servicios de Chrome, Firefox, Safari y Edge. A otra dirección no se manda. */
 const PUSH_HOSTS =
@@ -76,6 +81,41 @@ export async function deletePushTargets(sessionHash: string) {
   ]);
 }
 
+export async function saveOwnerDevice(target: PushTarget) {
+  await db.run(
+    `INSERT INTO owner_devices (endpoint, p256dh, auth, passwordHash, expiresAt)
+       VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (endpoint) DO UPDATE SET p256dh = excluded.p256dh,
+       auth = excluded.auth, passwordHash = excluded.passwordHash,
+       expiresAt = excluded.expiresAt`,
+    [
+      target.endpoint,
+      target.p256dh,
+      target.auth,
+      await hashPassword(process.env.ADMIN_PASSWORD ?? ""),
+      new Date(Date.now() + OWNER_DEVICE_MS).toISOString(),
+    ]
+  );
+}
+
+export async function deleteOwnerDevice(endpoint: string) {
+  await db.run(`DELETE FROM owner_devices WHERE endpoint = ?`, [endpoint]);
+}
+
+/** Los celulares de los dueños que se activaron con la clave de ahora. */
+async function ownerTargets(): Promise<PushTarget[]> {
+  const devices = await db.all<PushTarget & { passwordHash: string }>(
+    `SELECT endpoint, p256dh, auth, passwordHash FROM owner_devices
+       WHERE expiresAt > ?`,
+    [new Date().toISOString()]
+  );
+  const password = process.env.ADMIN_PASSWORD ?? "";
+  const valid = await Promise.all(
+    devices.map((d) => matchesPassword(password, d.passwordHash))
+  );
+  return devices.filter((_, i) => valid[i]);
+}
+
 /** El sitio que manda el aviso: los servicios de push lo exigen. */
 function subject(): string {
   const base = process.env.NEXT_PUBLIC_BASE_URL;
@@ -110,6 +150,7 @@ async function sendAll(targets: PushTarget[], message: Message) {
           await db.run(`DELETE FROM push_subscriptions WHERE endpoint = ?`, [
             endpoint,
           ]);
+          await deleteOwnerDevice(endpoint);
         } else {
           console.error("No se pudo mandar un aviso", status ?? err);
         }
@@ -131,7 +172,8 @@ async function storeTargets(storeId: StoreId): Promise<PushTarget[]> {
 }
 
 /**
- * Avisa una sola vez a los empleados del local que hay un pedido para armar.
+ * Avisa una sola vez a los dueños y a los empleados del local que hay un
+ * pedido para armar.
  * Los de Mercado Pago avisan recién cuando está confirmado el pago.
  */
 export async function notifyOrder(orderId: string) {
@@ -153,10 +195,77 @@ export async function notifyOrder(orderId: string) {
   if (!order) return;
 
   const count = order.items.length;
-  await sendAll(await storeTargets(order.storeId), {
-    title: `Pedido nuevo de ${order.customerName.slice(0, 60)}`,
-    body: `${count === 1 ? "1 producto" : `${count} productos`} · ${deliveryLabel[order.deliveryMethod]}`,
-    url: `/equipo/pedidos/${order.id}`,
+  const title = `Pedido nuevo de ${order.customerName.slice(0, 60)}`;
+  const body = `${count === 1 ? "1 producto" : `${count} productos`} · ${deliveryLabel[order.deliveryMethod]}`;
+  await Promise.all([
+    sendAll(await storeTargets(order.storeId), {
+      title,
+      body,
+      url: `/equipo/pedidos/${order.id}`,
+    }),
+    sendAll(await ownerTargets(), {
+      title,
+      body: `${formatCurrency(netTotal(order))} · ${body} · ${storeAddress(order.storeId)}`,
+      url: `/admin/pedidos/${order.id}`,
+    }),
+  ]);
+}
+
+/**
+ * Avisa a los dueños qué quedó por debajo de su mínimo. De cada producto avisa
+ * una vez, y de nuevo recién si se repuso y volvió a bajar.
+ */
+export async function notifyLowStock() {
+  const targets = await ownerTargets();
+  if (targets.length === 0) return;
+  const alerts = await transaction(async () => {
+    await db.run(
+      `UPDATE product_stock SET alertedAt = NULL WHERE alertedAt IS NOT NULL
+         AND (stock IS NULL OR minStock IS NULL OR stock >= minStock)`
+    );
+    const pending = await db.all<{ productId: string; storeId: StoreId }>(
+      `SELECT productId, storeId FROM product_stock
+         WHERE stock < minStock AND alertedAt IS NULL`
+    );
+    if (pending.length === 0) return [];
+    await db.run(
+      `UPDATE product_stock SET alertedAt = ?
+         WHERE stock < minStock AND alertedAt IS NULL`,
+      [new Date().toISOString()]
+    );
+    const isPending = new Set(pending.map((p) => p.productId + p.storeId));
+    return (await listStockAlerts()).filter((a) =>
+      isPending.has(a.productId + a.storeId)
+    );
+  });
+  if (alerts.length === 0) return;
+
+  const [first] = alerts;
+  await sendAll(
+    targets,
+    alerts.length === 1
+      ? {
+          title: first.message,
+          body: storeAddress(first.storeId),
+          url: `/admin/stock/${first.productId}?local=${first.storeId}`,
+        }
+      : {
+          title: `${alerts.length} productos para reponer`,
+          body: alerts
+            .slice(0, 3)
+            .map((a) => a.message)
+            .join(". "),
+          url: "/admin/stock",
+        }
+  );
+}
+
+export async function sendOwnerTest(endpoint: string) {
+  const targets = (await ownerTargets()).filter((t) => t.endpoint === endpoint);
+  return sendAll(targets, {
+    title: "Los avisos funcionan",
+    body: "Así te van a llegar los pedidos y lo que haya que reponer.",
+    url: "/admin",
   });
 }
 

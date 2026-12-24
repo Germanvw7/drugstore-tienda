@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { stopPush } from "@/components/PushToggle";
 import ThemeToggle from "@/components/ThemeToggle";
 
 export default function AdminNav() {
@@ -11,6 +12,8 @@ export default function AdminNav() {
   if (pathname === "/admin/login") return null;
 
   async function handleLogout() {
+    // Al salir, este celular deja de recibir avisos.
+    await stopPush("admin").catch(() => {});
     await fetch("/api/admin/logout", { method: "POST" });
     router.push("/admin/login");
     router.refresh();
