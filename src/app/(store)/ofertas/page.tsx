@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import ProductCard from "@/components/ProductCard";
 import { listOnSaleProducts } from "@/lib/products";
+
+export const metadata: Metadata = { title: "Ofertas | Drugstore" };
 
 export const dynamic = "force-dynamic";
 

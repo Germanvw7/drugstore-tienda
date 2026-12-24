@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import ProductsBrowser from "@/components/ProductsBrowser";
 import { listActiveProducts } from "@/lib/products";
+
+export const metadata: Metadata = { title: "Productos | Drugstore" };
 
 export default async function ProductosPage({
   searchParams,

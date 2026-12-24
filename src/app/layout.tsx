@@ -17,7 +17,22 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
+/** Dirección pública: la necesitan las imágenes al compartir un enlace. */
+function siteUrl(): URL {
+  const configured = process.env.NEXT_PUBLIC_BASE_URL;
+  if (configured && URL.canParse(configured)) return new URL(configured);
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  return new URL(vercel ? `https://${vercel}` : "http://localhost:3000");
+}
+
 export const metadata: Metadata = {
+  metadataBase: siteUrl(),
+  openGraph: {
+    siteName: storeInfo.name,
+    locale: "es_AR",
+    type: "website",
+    images: "/icons/tienda-512.png",
+  },
   title: `${storeInfo.name} | ${storeInfo.tagline}`,
   description:
     "Kiosco, almacén, bebidas y comida. Pedí online por menor o por mayor y retirá en el local o recibilo por envío a domicilio.",

@@ -121,7 +121,7 @@ export default function CategoryMegaMenu({
                       {activeProducts.map((p) => (
                         <li key={p.id}>
                           <Link
-                            href={`/productos?categoria=${activeCategoryData.slug}&buscar=${encodeURIComponent(p.name)}`}
+                            href={`/productos/${p.slug}`}
                             onClick={close}
                             className="text-sm text-brand-cream/70 hover:text-brand-yellow"
                           >

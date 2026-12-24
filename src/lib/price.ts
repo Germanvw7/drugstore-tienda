@@ -1,4 +1,4 @@
-import { CartItem, Order } from "@/types";
+import { CartItem, Order, Product } from "@/types";
 
 export function formatCurrency(amount: number): string {
   return new Intl.NumberFormat("es-AR", {
@@ -6,6 +6,15 @@ export function formatCurrency(amount: number): string {
     currency: "ARS",
     maximumFractionDigits: 0,
   }).format(amount);
+}
+
+/** Descuento de una oferta con precio anterior; 0 si no corresponde. */
+export function discountPercent(
+  product: Pick<Product, "onSale" | "originalPrice" | "retailPrice">
+): number {
+  const { onSale, originalPrice, retailPrice } = product;
+  if (!onSale || !originalPrice || originalPrice <= retailPrice) return 0;
+  return Math.round((1 - retailPrice / originalPrice) * 100);
 }
 
 /** Lo que se cobra: el total sin lo que faltó ni lo reintegrado. */

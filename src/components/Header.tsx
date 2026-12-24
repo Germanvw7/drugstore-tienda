@@ -60,7 +60,7 @@ export default function Header({ products }: { products: Product[] }) {
         </div>
       </div>
 
-      <SearchForm />
+      <SearchForm products={products} />
       <ShopPicker />
 
       {menuOpen && (

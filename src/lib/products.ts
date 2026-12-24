@@ -76,14 +76,15 @@ function rowToAdminProduct(row: ProductRow): AdminProduct {
   };
 }
 
-async function uniqueSlug(base: string, ignoreId?: string): Promise<string> {
+/** Forma la dirección del producto. No cambia más, así los enlaces siguen. */
+async function uniqueSlug(base: string): Promise<string> {
   let candidate = slugify(base);
   let i = 2;
   while (true) {
     const existing = (await db.get(`SELECT id FROM products WHERE slug = ?`, [
       candidate,
     ])) as { id: string } | undefined;
-    if (!existing || existing.id === ignoreId) return candidate;
+    if (!existing) return candidate;
     candidate = `${slugify(base)}-${i}`;
     i += 1;
   }
@@ -156,6 +157,17 @@ export async function getProductById(id: string): Promise<Product | undefined> {
   return row ? rowToProduct(row) : undefined;
 }
 
+/** Un producto a la vista en la tienda, por su dirección. */
+export async function getActiveProduct(
+  slug: string
+): Promise<Product | undefined> {
+  const row = await db.get<ProductRow>(
+    `${SELECT_PRODUCTS} WHERE slug = ? AND active = 1`,
+    [slug]
+  );
+  return row ? rowToProduct(row) : undefined;
+}
+
 export async function createProduct(input: ProductInput): Promise<Product> {
   const now = new Date().toISOString();
   const id = nanoid(10);
@@ -199,14 +211,9 @@ export async function updateProduct(
   const existing = await getProductById(id);
   if (!existing) throw new Error("Producto no encontrado");
 
-  const slug =
-    existing.name === input.name
-      ? existing.slug
-      : await uniqueSlug(input.name, id);
-
   await db.run(
     `UPDATE products SET
-      slug = @slug, name = @name, category = @category, description = @description,
+      name = @name, category = @category, description = @description,
       unit = @unit, retailPrice = @retailPrice, wholesalePrice = @wholesalePrice,
       wholesaleMinQty = @wholesaleMinQty, featured = @featured, onSale = @onSale,
       originalPrice = @originalPrice, active = @active, alcohol = @alcohol, updatedAt = @updatedAt,
@@ -215,7 +222,6 @@ export async function updateProduct(
     WHERE id = @id`,
     {
       id,
-      slug,
       name: input.name,
       category: input.category,
       description: input.description,

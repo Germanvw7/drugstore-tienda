@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import MyOrders from "@/components/MyOrders";
 import { listActiveProducts } from "@/lib/products";
+
+export const metadata: Metadata = { title: "Mis pedidos | Drugstore" };
 
 export default async function MisPedidosPage() {
   return (
