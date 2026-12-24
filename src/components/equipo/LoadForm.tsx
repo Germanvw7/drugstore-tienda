@@ -18,6 +18,7 @@ export default function LoadForm({ products }: { products: StaffProduct[] }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [product, setProduct] = useState<StaffProduct | null>(null);
+  const [expiresOn, setExpiresOn] = useState("");
   const [amount, setAmount] = useState(() => emptyAmount());
   // Si se corta la conexión y se reintenta, el mismo id evita sumar dos veces.
   const [loadId, setLoadId] = useState(() => nanoid(12));
@@ -34,6 +35,7 @@ export default function LoadForm({ products }: { products: StaffProduct[] }) {
   function choose(next: StaffProduct) {
     setProduct(next);
     setAmount(emptyAmount(next.unitsPerBox));
+    setExpiresOn("");
     setLoadId(nanoid(12));
     setError(null);
     setSaved(null);
@@ -49,6 +51,7 @@ export default function LoadForm({ products }: { products: StaffProduct[] }) {
         id: loadId,
         productId: product.id,
         ...amountBody(amount),
+        expiresOn,
       });
       setSaved(`Listo: se sumaron ${formatQty(total)} de ${product.name}.`);
       setProduct(null);
@@ -80,6 +83,15 @@ export default function LoadForm({ products }: { products: StaffProduct[] }) {
           </button>
         </div>
         <AmountFields value={amount} onChange={setAmount} />
+        <label className="mt-4 block text-sm font-semibold text-brand-cream/80">
+          Vence (opcional)
+          <input
+            type="date"
+            value={expiresOn}
+            onChange={(e) => setExpiresOn(e.target.value)}
+            className="mt-1 w-full rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream scheme-dark light:scheme-light focus:border-brand-yellow focus:outline-none"
+          />
+        </label>
         {error && (
           <p role="alert" className="mt-3 text-sm text-brand-red">
             {error}

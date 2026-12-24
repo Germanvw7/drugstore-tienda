@@ -1,5 +1,6 @@
 import { db, transaction } from "@/lib/db";
 import { storeAddress, StoreId, stores } from "@/data/stores";
+import { addExpiration } from "@/lib/expirations";
 import { formatQty, roundQty } from "@/lib/quantity";
 import { sectionOf } from "@/lib/sections";
 import {
@@ -193,7 +194,15 @@ export async function addIncoming(
   productId: string,
   storeId: StoreId,
   amount: number | Boxes,
-  extra: { note?: string; refId?: string; staffName?: string } = {}
+  {
+    expiresOn,
+    ...extra
+  }: {
+    note?: string;
+    refId?: string;
+    staffName?: string;
+    expiresOn?: string | null;
+  } = {}
 ) {
   await transaction(async () => {
     const row = await getStockRow(productId, storeId);
@@ -235,6 +244,9 @@ export async function addIncoming(
       roundQty(row.stock + quantity),
       { ...extra, note }
     );
+    if (expiresOn) {
+      await addExpiration(productId, storeId, expiresOn, quantity);
+    }
   });
 }
 

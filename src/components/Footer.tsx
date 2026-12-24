@@ -28,6 +28,12 @@ export default function Footer({ schedules }: { schedules: Schedules }) {
               <li key={s.id}>📍 {s.address}</li>
             ))}
           </ul>
+          <Link
+            href="/locales"
+            className="text-sm text-brand-yellow hover:underline"
+          >
+            Ver los locales
+          </Link>
           <p className="text-sm text-brand-cream/70">📞 {storeInfo.phone}</p>
           <a
             href={storeInfo.instagram}

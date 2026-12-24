@@ -4,6 +4,7 @@ import Script from "next/script";
 import { Baloo_2, Inter } from "next/font/google";
 import "./globals.css";
 import { storeInfo } from "@/data/store-info";
+import { siteUrl } from "@/lib/site-url";
 import { themeInitScript } from "@/lib/theme-constants";
 
 const baloo = Baloo_2({
@@ -16,14 +17,6 @@ const inter = Inter({
   variable: "--font-body",
   subsets: ["latin"],
 });
-
-/** Dirección pública: la necesitan las imágenes al compartir un enlace. */
-function siteUrl(): URL {
-  const configured = process.env.NEXT_PUBLIC_BASE_URL;
-  if (configured && URL.canParse(configured)) return new URL(configured);
-  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  return new URL(vercel ? `https://${vercel}` : "http://localhost:3000");
-}
 
 export const metadata: Metadata = {
   metadataBase: siteUrl(),

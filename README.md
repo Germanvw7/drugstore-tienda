@@ -42,6 +42,11 @@ Encargos se manejan por local, con un selector arriba. Desde ahí podés:
   WhatsApp con el encargo escrito.
 - **Costos**: se cargan en "Cambiar precios" y solo se ven en el panel. Cada
   venta guarda el costo de ese día, y Reportes muestra la ganancia.
+- **Vencimientos** (en Stock): la fecha se pone al cargar mercadería o a mano.
+  "Hoy" avisa lo que vence en los próximos 15 días.
+- **Copia de seguridad** (en Hoy): un archivo con productos, stock, ventas,
+  pedidos y encargos, sin fotos ni claves, y una planilla de productos. La copia
+  se vuelve a cargar con `scripts/restaurar-copia.mjs`.
 - **Lo que piden y no hay** (en Stock): clientes que dejaron el teléfono en un
   producto agotado, con un botón para avisarles cuando vuelve.
 - **Productos**: cargar, editar, ocultar (sin borrar) o eliminar productos,

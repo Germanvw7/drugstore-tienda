@@ -50,6 +50,13 @@ export default async function AdminStockPage({
       >
         Lo que piden y no hay ({waited.length}) →
       </Link>
+      <br />
+      <Link
+        href="/admin/stock/vencimientos"
+        className="mt-2 inline-block text-sm font-semibold text-brand-yellow hover:underline"
+      >
+        Vencimientos →
+      </Link>
 
       <StorePicker current={storeId} />
 

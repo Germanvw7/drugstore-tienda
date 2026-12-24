@@ -1,8 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import AutoRefresh from "@/components/AutoRefresh";
-import { stores } from "@/data/stores";
-import { addDays, businessDay, formatDay } from "@/lib/business-day";
+import { storeAddress, stores } from "@/data/stores";
+import {
+  addDays,
+  businessDay,
+  formatDay,
+  formatShortDay,
+} from "@/lib/business-day";
 import { listOpenOrders, listOrdersToRefund } from "@/lib/orders";
 import { awaitsPayment } from "@/lib/order-labels";
 import { formatCurrency, refundDue } from "@/lib/price";
@@ -10,6 +15,7 @@ import { countLabel } from "@/lib/quantity";
 import { storeStatus } from "@/lib/hours";
 import { getSchedules } from "@/lib/store-hours";
 import { dayTotals } from "@/lib/sales";
+import { listExpirations, soonLimit } from "@/lib/expirations";
 import { listStockAlerts } from "@/lib/stock";
 import { listWaitedProducts } from "@/lib/stock-requests";
 import { OrderStatus } from "@/types";
@@ -43,20 +49,23 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 
 export default async function AdminHomePage() {
   const today = businessDay();
-  const [byStore, open, refunds, alerts, waited] = await Promise.all([
-    Promise.all(
-      stores.map(async (store) => ({
-        store,
-        today: await dayTotals(store.id, today),
-        yesterday: await dayTotals(store.id, addDays(today, -1)),
-        status: storeStatus((await getSchedules())[store.id]),
-      }))
-    ),
-    listOpenOrders(),
-    listOrdersToRefund(),
-    listStockAlerts(),
-    listWaitedProducts(),
-  ]);
+  const [byStore, open, refunds, alerts, waited, expirations] =
+    await Promise.all([
+      Promise.all(
+        stores.map(async (store) => ({
+          store,
+          today: await dayTotals(store.id, today),
+          yesterday: await dayTotals(store.id, addDays(today, -1)),
+          status: storeStatus((await getSchedules())[store.id]),
+        }))
+      ),
+      listOpenOrders(),
+      listOrdersToRefund(),
+      listStockAlerts(),
+      listWaitedProducts(),
+      listExpirations(),
+    ]);
+  const expiring = expirations.filter((e) => e.day <= soonLimit());
   const toNotify = waited
     .flatMap((p) => p.requests)
     .filter((r) => r.available).length;
@@ -198,6 +207,37 @@ export default async function AdminHomePage() {
           </Link>
         </Card>
 
+        {expiring.length > 0 && (
+          <Card title="Vence pronto">
+            <ul className="mt-2 flex flex-col gap-2 text-sm">
+              {expiring.slice(0, 5).map((e) => (
+                <li key={e.id} className="flex justify-between gap-3">
+                  <span className="text-brand-cream">
+                    {e.name}
+                    <span className="block text-xs text-brand-cream/60">
+                      {storeAddress(e.storeId)}
+                    </span>
+                  </span>
+                  <span
+                    className={`shrink-0 font-semibold ${
+                      e.day < today ? "text-brand-red" : "text-brand-yellow"
+                    }`}
+                  >
+                    {e.day < today && "Venció "}
+                    {formatShortDay(e.day)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <Link
+              href="/admin/stock/vencimientos"
+              className="mt-3 inline-block text-sm font-semibold text-brand-yellow hover:underline"
+            >
+              Ver todos ({expirations.length}) →
+            </Link>
+          </Card>
+        )}
+
         {toNotify > 0 && (
           <Card title="Clientes para avisar">
             <p className="mt-2 text-sm text-brand-cream/80">
@@ -236,6 +276,25 @@ export default async function AdminHomePage() {
             </ul>
           </Card>
         )}
+
+        <Card title="Copia de seguridad">
+          <p className="mt-2 text-sm text-brand-cream/80">
+            Bajala cada tanto y guardala. Tiene datos de clientes: no la
+            compartas.
+          </p>
+          <div className="mt-3 flex flex-col items-start gap-2 text-sm font-semibold text-brand-yellow">
+            <a href="/api/admin/backup" download className="hover:underline">
+              Bajar todo →
+            </a>
+            <a
+              href="/api/admin/backup?planilla=productos"
+              download
+              className="hover:underline"
+            >
+              Bajar la planilla de productos y stock →
+            </a>
+          </div>
+        </Card>
       </div>
     </div>
   );

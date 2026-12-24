@@ -7,8 +7,10 @@ import ProductCard from "@/components/ProductCard";
 import ProductImage from "@/components/ProductImage";
 import ShareButton from "@/components/ShareButton";
 import { categories } from "@/data/categories";
+import { stores } from "@/data/stores";
 import { shelfPrice, formatCurrency } from "@/lib/price";
 import { getActiveProduct, listActiveProducts } from "@/lib/products";
+import { siteUrl } from "@/lib/site-url";
 
 const MAX_SIMILAR = 4;
 
@@ -45,8 +47,33 @@ export default async function ProductPage({ params }: Props) {
     .filter((p) => p.category === product.category && p.id !== product.id)
     .slice(0, MAX_SIMILAR);
 
+  const absolute = (path: string) => new URL(path, siteUrl()).href;
+  // Lo que Google muestra en la búsqueda. Dice si hay, nunca cuántos.
+  const productData = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    description: product.description || undefined,
+    image: product.image && absolute(product.image),
+    offers: {
+      "@type": "Offer",
+      url: absolute(`/productos/${product.slug}`),
+      priceCurrency: "ARS",
+      price: shelfPrice(product).price,
+      availability: `https://schema.org/${
+        product.soldOutAt.length === stores.length ? "OutOfStock" : "InStock"
+      }`,
+    },
+  };
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 md:py-10">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(productData).replace(/</g, "\\u003c"),
+        }}
+      />
       <nav aria-label="Dónde estás" className="text-sm text-brand-cream/60">
         <Link href="/productos" className="hover:text-brand-cream">
           Productos

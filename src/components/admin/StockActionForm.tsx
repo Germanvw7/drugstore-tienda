@@ -45,6 +45,7 @@ export default function StockActionForm({
   const [text, setText] = useState(
     action === "minimo" ? (product.alertName ?? "") : ""
   );
+  const [expiresOn, setExpiresOn] = useState("");
   const [reason, setReason] = useState(WRITE_OFF_REASONS[0]);
   // Si se reintenta por un corte, el pase no se hace dos veces.
   const [refId] = useState(() => nanoid(12));
@@ -106,6 +107,7 @@ export default function StockActionForm({
                 type: action,
                 reason: action === "baja" ? reason : undefined,
                 note: text,
+                expiresOn: action === "ingreso" ? expiresOn : undefined,
                 ...(action === "pase" && { to: otherStore.id, refId }),
                 ...(byBox ? amountBody(amount) : { quantity: value }),
               }
@@ -160,6 +162,17 @@ export default function StockActionForm({
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
               className={inputClass}
+            />
+          </label>
+        )}
+        {action === "ingreso" && (
+          <label>
+            <span className={labelClass}>Vence (opcional)</span>
+            <input
+              type="date"
+              value={expiresOn}
+              onChange={(e) => setExpiresOn(e.target.value)}
+              className={`${inputClass} scheme-dark light:scheme-light`}
             />
           </label>
         )}

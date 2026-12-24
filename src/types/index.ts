@@ -270,6 +270,16 @@ export type SupplierInput = {
 
 export type Supplier = SupplierInput & { id: string };
 
+/** Mercadería que hay que vender antes de una fecha. */
+export type Expiration = {
+  id: string;
+  productId: string;
+  name: string;
+  storeId: StoreId;
+  day: string;
+  quantity: number | null; // cuánto llegó con esa fecha
+};
+
 /** Un cliente que quiere saber cuándo vuelve un producto. */
 export type StockRequest = {
   id: string;

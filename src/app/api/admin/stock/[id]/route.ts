@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isStoreId } from "@/data/stores";
+import { parseExpirationDay } from "@/lib/expirations";
 import { getAdminProduct } from "@/lib/products";
 import { parseBoxes, parseQty } from "@/lib/quantity";
 import {
@@ -40,7 +41,9 @@ export async function POST(req: NextRequest, { params }: Context) {
         : parseQty(body.quantity, "positive");
       if (amount === null)
         return badRequest("Ingresá una cantidad mayor a cero.");
-      await addIncoming(id, storeId, amount, { note });
+      const expiresOn = parseExpirationDay(body.expiresOn);
+      if (expiresOn === undefined) return badRequest("Revisá la fecha.");
+      await addIncoming(id, storeId, amount, { note, expiresOn });
     } else if (body?.type === "pase") {
       const { to, refId } = body;
       if (!isStoreId(to) || to === storeId)

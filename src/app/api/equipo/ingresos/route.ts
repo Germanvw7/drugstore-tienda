@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { parseExpirationDay } from "@/lib/expirations";
 import { parseBoxes, parseQty } from "@/lib/quantity";
 import { currentStaff } from "@/lib/staff";
 import { addIncoming, StockError } from "@/lib/stock";
@@ -24,10 +25,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Revisá la cantidad." }, { status: 400 });
   }
 
+  const expiresOn = parseExpirationDay(body.expiresOn);
+  if (expiresOn === undefined) {
+    return NextResponse.json({ error: "Revisá la fecha." }, { status: 400 });
+  }
+
   try {
     await addIncoming(body.productId, staff.storeId, amount, {
       refId: `carga-${body.id}`,
       staffName: staff.name,
+      expiresOn,
     });
   } catch (err) {
     if (err instanceof StockError) {

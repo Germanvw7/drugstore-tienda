@@ -307,5 +307,6 @@ export async function deleteProduct(id: string): Promise<void> {
     await db.run(`DELETE FROM product_photos WHERE productId = ?`, [id]);
     await db.run(`DELETE FROM supplier_products WHERE productId = ?`, [id]);
     await db.run(`DELETE FROM stock_requests WHERE productId = ?`, [id]);
+    await db.run(`DELETE FROM expirations WHERE productId = ?`, [id]);
   });
 }
