@@ -1,5 +1,5 @@
 import { db, transaction } from "@/lib/db";
-import { StoreId, stores } from "@/data/stores";
+import { storeAddress, StoreId, stores } from "@/data/stores";
 import { formatQty, roundQty } from "@/lib/quantity";
 import { sectionOf } from "@/lib/sections";
 import {
@@ -181,6 +181,10 @@ export async function hasStock(
 /** Cuántas cajas llegaron y cuántas unidades trae cada una. */
 export type Boxes = { count: number; units: number };
 
+function boxesLabel({ count, units }: Boxes): string {
+  return `${formatQty(count)} ${count === 1 ? "caja" : "cajas"} de ${formatQty(units)}`;
+}
+
 /**
  * Suma mercadería que llegó, en unidades o por caja. Con `refId`, repetir el
  * mismo envío no suma de nuevo.
@@ -216,9 +220,7 @@ export async function addIncoming(
       quantity = amount;
     } else {
       quantity = roundQty(amount.count * amount.units);
-      const detail = `${formatQty(amount.count)} ${
-        amount.count === 1 ? "caja" : "cajas"
-      } de ${formatQty(amount.units)}`;
+      const detail = boxesLabel(amount);
       note = note ? `${detail}. ${note}` : detail;
       await db.run(`UPDATE products SET unitsPerBox = ? WHERE id = ?`, [
         amount.units,
@@ -262,6 +264,72 @@ export async function writeOff(
       row.stock,
       roundQty(row.stock - quantity),
       { note: note ? `${reason}. ${note}` : reason }
+    );
+  });
+}
+
+/**
+ * Pasa mercadería de un local al otro: sale de uno y entra en el otro, o no
+ * pasa nada. Repetir el mismo `refId` no la mueve de nuevo.
+ */
+export async function transferStock(
+  productId: string,
+  from: StoreId,
+  to: StoreId,
+  amount: number | Boxes,
+  refId: string,
+  note?: string
+) {
+  await transaction(async () => {
+    const [origin, target] = [
+      await getStockRow(productId, from),
+      await getStockRow(productId, to),
+    ];
+    if (!origin || !target) throw new StockError("Producto no encontrado.");
+    if (
+      await db.get(`SELECT 1 FROM stock_movements WHERE refId = ?`, [refId])
+    ) {
+      return;
+    }
+    for (const [row, storeId] of [
+      [origin, from],
+      [target, to],
+    ] as const) {
+      if (row.stock === null) {
+        throw new StockError(
+          `En ${storeAddress(storeId)} este producto está sin contar. Contalo primero ahí.`
+        );
+      }
+    }
+    const [here, there] = [origin.stock!, target.stock!];
+    const quantity =
+      typeof amount === "number"
+        ? amount
+        : roundQty(amount.count * amount.units);
+    if (quantity > here) {
+      throw new StockError(
+        `El sistema marca ${formatQty(Math.max(0, here))}. Si hay más, contalo primero.`
+      );
+    }
+    const details = (direction: string) =>
+      [direction, typeof amount !== "number" && boxesLabel(amount), note]
+        .filter(Boolean)
+        .join(". ");
+    await applyMovement(
+      productId,
+      from,
+      "pase",
+      here,
+      roundQty(here - quantity),
+      { refId, note: details(`A ${storeAddress(to)}`) }
+    );
+    await applyMovement(
+      productId,
+      to,
+      "pase",
+      there,
+      roundQty(there + quantity),
+      { refId, note: details(`Desde ${storeAddress(from)}`) }
     );
   });
 }

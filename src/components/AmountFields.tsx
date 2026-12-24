@@ -18,7 +18,7 @@ export function emptyAmount(unitsPerBox?: number | null): AmountDraft {
   };
 }
 
-/** Unidades que suma lo escrito hasta ahora; null si falta algo. */
+/** Unidades que da lo escrito hasta ahora; null si falta algo. */
 export function amountTotal(a: AmountDraft): number | null {
   const total = a.byBox
     ? roundQty(Number(a.count) * Number(a.units))
@@ -37,13 +37,15 @@ const inputClass =
   "w-full rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none";
 const labelClass = "mb-1 block text-sm font-semibold text-brand-cream/80";
 
-/** Cuánto llegó: por unidad, o cajas por lo que trae cada caja. */
+/** Cuánta mercadería: por unidad, o cajas por lo que trae cada caja. */
 export default function AmountFields({
   value,
   onChange,
+  quantityLabel = "¿Cuántos entraron?",
 }: {
   value: AmountDraft;
   onChange: (next: AmountDraft) => void;
+  quantityLabel?: string;
 }) {
   const field = (key: "quantity" | "count" | "units", label: string) => (
     <label className="min-w-0 flex-1">
@@ -87,7 +89,7 @@ export default function AmountFields({
           {field("units", "Unidades por caja")}
         </div>
       ) : (
-        <div className="flex">{field("quantity", "¿Cuántos entraron?")}</div>
+        <div className="flex">{field("quantity", quantityLabel)}</div>
       )}
       {value.byBox && total !== null && (
         <p className="mt-2 text-sm text-brand-cream/80">

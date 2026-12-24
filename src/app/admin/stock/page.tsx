@@ -1,6 +1,7 @@
 import Link from "next/link";
 import StorePicker from "@/components/admin/StorePicker";
 import StockTable from "@/components/admin/StockTable";
+import { stores } from "@/data/stores";
 import { currentAdminStore } from "@/lib/admin-store";
 import { listStoreProducts } from "@/lib/products";
 import { sectionLabel, sections } from "@/lib/sections";
@@ -18,6 +19,10 @@ export default async function AdminStockPage({
     seccion === "descartables" ? "descartables" : "mercaderia";
   const storeId = await currentAdminStore();
   const products = await listStoreProducts(storeId);
+  const otherStore = stores.find((s) => s.id !== storeId)!;
+  const otherStock = Object.fromEntries(
+    (await listStoreProducts(otherStore.id)).map((p) => [p.id, p.stock])
+  );
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
@@ -65,6 +70,8 @@ export default async function AdminStockPage({
       <StockTable
         key={`${storeId}-${section}`}
         storeId={storeId}
+        otherStore={otherStore}
+        otherStock={otherStock}
         products={products.filter((p) => p.section === section)}
       />
     </div>

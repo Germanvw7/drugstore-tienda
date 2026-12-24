@@ -44,9 +44,13 @@ function StockBadge({ product }: { product: StoreProduct }) {
 export default function StockTable({
   products,
   storeId,
+  otherStore,
+  otherStock,
 }: {
   products: StoreProduct[];
   storeId: StoreId;
+  otherStore: { id: StoreId; address: string };
+  otherStock: Record<string, number | null>;
 }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("todos");
@@ -119,6 +123,7 @@ export default function StockTable({
               { value: "conteo", label: "Contar" },
               { value: "ingreso", label: "Ingreso" },
               { value: "baja", label: "Baja" },
+              { value: "pase", label: "Pasar" },
               { value: "minimo", label: "Mínimo" },
             ];
             return (
@@ -149,7 +154,8 @@ export default function StockTable({
                         open?.id === p.id && open.action === a.value;
                       const needsCount =
                         p.stock === null &&
-                        (a.value === "ingreso" || a.value === "baja");
+                        a.value !== "conteo" &&
+                        a.value !== "minimo";
                       return (
                         <button
                           key={a.value}
@@ -182,6 +188,8 @@ export default function StockTable({
                   <StockActionForm
                     key={open.action}
                     storeId={storeId}
+                    otherStore={otherStore}
+                    otherStock={otherStock[p.id] ?? null}
                     product={p}
                     action={open.action}
                     onDone={() => setOpen(null)}

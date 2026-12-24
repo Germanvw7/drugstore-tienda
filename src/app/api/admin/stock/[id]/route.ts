@@ -7,6 +7,7 @@ import {
   setCount,
   setStockAlert,
   StockError,
+  transferStock,
   writeOff,
 } from "@/lib/stock";
 import { WRITE_OFF_REASONS } from "@/lib/write-off";
@@ -17,7 +18,7 @@ function badRequest(error: string) {
   return NextResponse.json({ error }, { status: 400 });
 }
 
-/** Ingreso de mercadería, baja o corrección por conteo. */
+/** Ingreso de mercadería, baja, pase al otro local o corrección por conteo. */
 export async function POST(req: NextRequest, { params }: Context) {
   const { id } = await params;
   if (!(await getAdminProduct(id))) {
@@ -40,6 +41,18 @@ export async function POST(req: NextRequest, { params }: Context) {
       if (amount === null)
         return badRequest("Ingresá una cantidad mayor a cero.");
       await addIncoming(id, storeId, amount, { note });
+    } else if (body?.type === "pase") {
+      const { to, refId } = body;
+      if (!isStoreId(to) || to === storeId)
+        return badRequest("Elegí a qué local va.");
+      if (typeof refId !== "string" || !/^[\w-]{8,40}$/.test(refId))
+        return badRequest("Movimiento inválido.");
+      const amount = body.boxes
+        ? parseBoxes(body.boxes)
+        : parseQty(body.quantity, "positive");
+      if (amount === null)
+        return badRequest("Ingresá una cantidad mayor a cero.");
+      await transferStock(id, storeId, to, amount, `pase-${refId}`, note);
     } else if (body?.type === "baja") {
       const quantity = parseQty(body.quantity, "positive");
       if (quantity === null)

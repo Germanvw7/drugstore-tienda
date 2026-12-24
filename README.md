@@ -35,6 +35,8 @@ Encargos se manejan por local, con un selector arriba. Desde ahí podés:
   período anterior; lo que más dejó y lo que no se vende hace 30 días.
 - **Bajas**: en Stock, "Baja" descuenta lo vencido, roto o perdido y guarda el
   motivo en el historial.
+- **Pases**: en Stock, "Pasar" manda mercadería al otro local, por unidad o por
+  caja. Sale de uno y entra en el otro en el mismo momento.
 - **Encargos**: pedidos a proveedores. Se suman al stock cuando se reciben.
 - **Productos**: cargar, editar, ocultar (sin borrar) o eliminar productos,
   marcar cuáles aparecen destacados en el Inicio, y marcar cuáles están en

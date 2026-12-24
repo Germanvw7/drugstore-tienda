@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { nanoid } from "nanoid";
 import AmountFields, {
   amountBody,
   amountTotal,
@@ -13,7 +14,7 @@ import { notifyStockChanged } from "@/lib/stock-events";
 import { WRITE_OFF_REASONS } from "@/lib/write-off";
 import { StoreProduct } from "@/types";
 
-export type StockAction = "conteo" | "ingreso" | "baja" | "minimo";
+export type StockAction = "conteo" | "ingreso" | "baja" | "pase" | "minimo";
 
 const inputClass =
   "w-full rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none";
@@ -22,11 +23,15 @@ const labelClass = "mb-1 block text-sm font-semibold text-brand-cream/80";
 export default function StockActionForm({
   product,
   storeId,
+  otherStore,
+  otherStock,
   action,
   onDone,
 }: {
   product: StoreProduct;
   storeId: StoreId;
+  otherStore: { id: StoreId; address: string };
+  otherStock: number | null; // null = sin contar
   action: StockAction;
   onDone: () => void;
 }) {
@@ -41,18 +46,23 @@ export default function StockActionForm({
     action === "minimo" ? (product.alertName ?? "") : ""
   );
   const [reason, setReason] = useState(WRITE_OFF_REASONS[0]);
+  // Si se reintenta por un corte, el pase no se hace dos veces.
+  const [refId] = useState(() => nanoid(12));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const value =
-    action === "ingreso"
-      ? amountTotal(amount)
-      : quantity === ""
-        ? null
-        : Number(quantity);
+  const byBox = action === "ingreso" || action === "pase";
+  const targetUncounted = action === "pase" && otherStock === null;
+  const value = byBox
+    ? amountTotal(amount)
+    : quantity === ""
+      ? null
+      : Number(quantity);
 
   let preview: string | null = null;
-  if (action === "minimo") {
+  if (targetUncounted) {
+    preview = `En ${otherStore.address} este producto está sin contar. Contalo primero ahí.`;
+  } else if (action === "minimo") {
     preview =
       value === null
         ? "Sin mínimo no hay alertas para este producto."
@@ -62,11 +72,13 @@ export default function StockActionForm({
   } else if (value !== null && product.stock !== null) {
     if (action === "ingreso") {
       preview = `Van a quedar ${formatQty(roundQty(product.stock + value))}.`;
-    } else if (action === "baja") {
+    } else if (action === "baja" || action === "pase") {
       preview =
         value > product.stock
           ? `El sistema marca ${formatQty(product.stock)}.`
-          : `Van a quedar ${formatQty(roundQty(product.stock - value))}.`;
+          : action === "pase"
+            ? `Acá van a quedar ${formatQty(roundQty(product.stock - value))} y en ${otherStore.address}, ${formatQty(roundQty((otherStock ?? 0) + value))}.`
+            : `Van a quedar ${formatQty(roundQty(product.stock - value))}.`;
     } else {
       const diff = roundQty(value - product.stock);
       preview =
@@ -94,9 +106,8 @@ export default function StockActionForm({
                 type: action,
                 reason: action === "baja" ? reason : undefined,
                 note: text,
-                ...(action === "ingreso"
-                  ? amountBody(amount)
-                  : { quantity: value }),
+                ...(action === "pase" && { to: otherStore.id, refId }),
+                ...(byBox ? amountBody(amount) : { quantity: value }),
               }
         ),
       });
@@ -124,9 +135,18 @@ export default function StockActionForm({
       onSubmit={handleSubmit}
       className="mt-3 rounded-xl border border-brand-yellow/15 bg-brand-black-soft p-4"
     >
+      {action === "pase" && (
+        <p className="mb-3 text-sm font-semibold text-brand-cream">
+          Para {otherStore.address}
+        </p>
+      )}
       <div className="grid gap-3 sm:flex sm:flex-wrap sm:items-end">
-        {action === "ingreso" ? (
-          <AmountFields value={amount} onChange={setAmount} />
+        {byBox ? (
+          <AmountFields
+            value={amount}
+            onChange={setAmount}
+            quantityLabel={action === "pase" ? "¿Cuántos pasan?" : undefined}
+          />
         ) : (
           <label>
             <span className={labelClass}>{quantityLabel[action]}</span>
@@ -173,7 +193,7 @@ export default function StockActionForm({
         </label>
         <button
           type="submit"
-          disabled={saving}
+          disabled={saving || targetUncounted}
           className="rounded-full bg-brand-yellow px-6 py-2.5 font-display font-bold text-brand-ink disabled:opacity-60"
         >
           {saving ? "Guardando..." : "Guardar"}
