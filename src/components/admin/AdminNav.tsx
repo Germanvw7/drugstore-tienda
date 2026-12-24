@@ -24,6 +24,7 @@ export default function AdminNav() {
     { href: "/admin/productos", label: "Productos" },
     { href: "/admin/ofertas", label: "Ofertas" },
     { href: "/admin/pedidos", label: "Pedidos" },
+    { href: "/admin/horarios", label: "Horarios" },
     { href: "/admin/empleados", label: "Empleados" },
   ];
 

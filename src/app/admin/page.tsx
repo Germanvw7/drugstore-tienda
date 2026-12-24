@@ -7,6 +7,8 @@ import { listOpenOrders, listOrdersToRefund } from "@/lib/orders";
 import { awaitsPayment } from "@/lib/order-labels";
 import { formatCurrency, refundDue } from "@/lib/price";
 import { countLabel } from "@/lib/quantity";
+import { storeStatus } from "@/lib/hours";
+import { getSchedules } from "@/lib/store-hours";
 import { dayTotals } from "@/lib/sales";
 import { listStockAlerts } from "@/lib/stock";
 import { OrderStatus } from "@/types";
@@ -46,6 +48,7 @@ export default async function AdminHomePage() {
         store,
         today: await dayTotals(store.id, today),
         yesterday: await dayTotals(store.id, addDays(today, -1)),
+        status: storeStatus((await getSchedules())[store.id]),
       }))
     ),
     listOpenOrders(),
@@ -163,6 +166,31 @@ export default async function AdminHomePage() {
               </Link>
             </>
           )}
+        </Card>
+
+        <Card title="Horario de hoy">
+          <ul className="mt-2 flex flex-col gap-2 text-sm">
+            {byStore.map(({ store, status }) => (
+              <li key={store.id} className="text-brand-cream">
+                {store.address}
+                <span
+                  className={`block ${
+                    status.open
+                      ? "text-green-400 light:text-green-700"
+                      : "text-brand-red"
+                  }`}
+                >
+                  {status.text}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <Link
+            href="/admin/horarios"
+            className="mt-3 inline-block text-sm font-semibold text-brand-yellow hover:underline"
+          >
+            Cambiar el horario →
+          </Link>
         </Card>
 
         {refunds.length > 0 && (

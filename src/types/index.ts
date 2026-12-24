@@ -8,6 +8,16 @@ export type Category = {
   tint: string;
 };
 
+/** Horario de un día; null es cerrado. */
+export type DayHours = { open: string; close: string } | null;
+
+export type Schedule = {
+  week: DayHours[]; // de domingo a sábado
+  days: Record<string, DayHours>; // fechas con un horario distinto
+};
+
+export type Schedules = Record<StoreId, Schedule>;
+
 /** Oferta de un producto; un número es el porcentaje de descuento. */
 export type Promo = "3x2" | "2x1" | number;
 

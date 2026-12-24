@@ -4,7 +4,7 @@ import type { Db } from "@/lib/db";
 
 // Hay que subirla con cada cambio de tablas o de catálogo: mientras coincida
 // con la guardada en la base, no se vuelve a revisar nada.
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)`,
@@ -126,6 +126,13 @@ const TABLES = [
     offerId TEXT NOT NULL,
     productId TEXT NOT NULL,
     PRIMARY KEY (productId, offerId)
+  )`,
+  `CREATE TABLE IF NOT EXISTS store_hours (
+    storeId TEXT NOT NULL,
+    day TEXT NOT NULL,
+    open TEXT,
+    close TEXT,
+    PRIMARY KEY (storeId, day)
   )`,
   `CREATE INDEX IF NOT EXISTS idx_sales_created ON sales (storeId, createdAt)`,
 ];

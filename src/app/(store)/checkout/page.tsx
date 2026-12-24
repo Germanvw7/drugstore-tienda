@@ -7,6 +7,7 @@ import CashField, { CashDraft, cashAmount } from "@/components/CashField";
 import { useCartStore } from "@/lib/cart-store";
 import { formatCurrency, priceLine } from "@/lib/price";
 import { stores, storeAddress } from "@/data/stores";
+import { useStoreStatus } from "@/components/HoursProvider";
 import { Customer, fullAddress, useMyOrders } from "@/lib/my-orders";
 import { useShop } from "@/lib/shop-store";
 import { storeInfo } from "@/data/store-info";
@@ -22,6 +23,8 @@ export default function CheckoutPage() {
   const clear = useCartStore((s) => s.clear);
   const mounted = useHydrated();
   const { storeId, setStoreId } = useShop();
+
+  const storeHours = useStoreStatus(storeId);
 
   // Lo que no tocó se completa con los datos de su último pedido.
   const { customer: saved, remember } = useMyOrders();
@@ -418,6 +421,13 @@ export default function CheckoutPage() {
                 Beber con moderación. Prohibida su venta a menores de 18 años.
               </p>
             </div>
+          )}
+
+          {storeHours && !storeHours.open && (
+            <p className="rounded-lg border border-brand-yellow/40 bg-brand-yellow/10 px-4 py-3 text-sm text-brand-cream">
+              <strong>{storeHours.text}.</strong> Podés pedir igual: lo
+              preparamos cuando abra.
+            </p>
           )}
 
           {error && <p className="text-sm text-brand-red">{error}</p>}

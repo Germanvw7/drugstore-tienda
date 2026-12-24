@@ -1,9 +1,15 @@
 import Link from "next/link";
-import { stores } from "@/data/stores";
+import { storeAddress, stores } from "@/data/stores";
 import { storeInfo } from "@/data/store-info";
 import { categories } from "@/data/categories";
+import { addDays, businessDay, formatDay } from "@/lib/business-day";
+import { formatHours, groupStores, weekSummary } from "@/lib/hours";
+import { Schedules } from "@/types";
 
-export default function Footer() {
+export default function Footer({ schedules }: { schedules: Schedules }) {
+  const today = businessDay();
+  const groups = groupStores(schedules);
+
   return (
     <footer
       id="contacto"
@@ -35,13 +41,33 @@ export default function Footer() {
 
         <div>
           <h4 className="font-display font-bold text-brand-cream">Horarios</h4>
-          <ul className="mt-2 space-y-1 text-sm text-brand-cream/70">
-            {storeInfo.schedule.map((s) => (
-              <li key={s.days}>
-                <span className="text-brand-cream/90">{s.days}:</span> {s.hours}
-              </li>
-            ))}
-          </ul>
+          {groups.map(({ storeIds, schedule }) => (
+            <div key={storeIds[0]} className="mt-2">
+              {groups.length > 1 && (
+                <p className="text-sm font-semibold text-brand-cream/90">
+                  {storeIds.map(storeAddress).join(" · ")}
+                </p>
+              )}
+              <ul className="space-y-1 text-sm text-brand-cream/70">
+                {weekSummary(schedule.week).map((s) => (
+                  <li key={s.days}>
+                    <span className="text-brand-cream/90">{s.days}:</span>{" "}
+                    {s.hours}
+                  </li>
+                ))}
+                {Object.entries(schedule.days)
+                  .filter(([day]) => day >= today && day <= addDays(today, 7))
+                  .map(([day, hours]) => (
+                    <li key={day} className="text-brand-yellow">
+                      <span className="inline-block first-letter:uppercase">
+                        {formatDay(day)}:
+                      </span>{" "}
+                      {formatHours(hours)}
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ))}
         </div>
 
         <div>

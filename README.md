@@ -36,6 +36,9 @@ Encargos se manejan por local, con un selector arriba. Desde ahí podés:
   **oferta** (con un precio anterior opcional para mostrar el descuento
   tachado). Los cambios se ven al instante en la tienda — no hace falta
   tocar código ni redeployar.
+- **Horarios**: el de todas las semanas y el de un día puntual (hoy, un feriado),
+  por local o para los dos. La tienda muestra si cada local está abierto; con el
+  local cerrado se puede pedir igual y avisa cuándo abre.
 - **Ofertas**: 3x2, 2x1 o un porcentaje de descuento en los productos que se
   elijan; se prenden y apagan cuando haga falta. Valen en la página y en el
   mostrador. Si además hay precio mayorista, se cobra lo más barato de los dos.

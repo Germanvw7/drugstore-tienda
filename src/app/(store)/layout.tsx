@@ -4,6 +4,8 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import CartDrawer from "@/components/CartDrawer";
 import WhatsAppFloatButton from "@/components/WhatsAppFloatButton";
+import HoursProvider from "@/components/HoursProvider";
+import { getSchedules } from "@/lib/store-hours";
 import CartSync from "@/components/CartSync";
 import { releaseUnpaidOrders } from "@/lib/payments";
 import { getPopular } from "@/lib/popular";
@@ -19,19 +21,20 @@ export default async function StoreLayout({
   children: ReactNode;
 }) {
   after(releaseUnpaidOrders);
-  const [products, { companions }] = await Promise.all([
+  const [products, { companions }, schedules] = await Promise.all([
     listActiveProducts(),
     getPopular(),
+    getSchedules(),
   ]);
 
   return (
-    <>
+    <HoursProvider schedules={schedules}>
       <Header products={products} />
       <main className="flex-1">{children}</main>
-      <Footer />
+      <Footer schedules={schedules} />
       <CartSync products={products} />
       <CartDrawer products={products} companions={companions} />
       <WhatsAppFloatButton />
-    </>
+    </HoursProvider>
   );
 }

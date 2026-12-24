@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { PinIcon } from "@/components/icons";
+import StoreStatusLabel from "@/components/StoreStatusLabel";
 import { storeAddress, stores } from "@/data/stores";
 import { useShop } from "@/lib/shop-store";
 
@@ -27,7 +28,10 @@ export default function ShopPicker() {
           <p className="flex w-full items-center justify-between gap-2 text-brand-cream sm:hidden">
             <span className="flex items-center gap-1.5">
               <PinIcon />
-              <strong>{storeAddress(storeId)}</strong>
+              <span>
+                <strong>{storeAddress(storeId)}</strong>
+                <StoreStatusLabel storeId={storeId} />
+              </span>
             </span>
             <button
               type="button"
@@ -61,7 +65,10 @@ export default function ShopPicker() {
             }`}
           >
             <PinIcon />
-            {s.address}
+            <span>
+              {s.address}
+              <StoreStatusLabel storeId={s.id} />
+            </span>
           </button>
         ))}
       </div>
