@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
 
 const movementLabel: Record<StockMovementType, string> = {
   ingreso: "Ingreso de mercadería",
+  baja: "Baja",
   conteo: "Conteo",
   venta: "Venta de mostrador",
   venta_anulada: "Venta anulada",

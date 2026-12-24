@@ -5,6 +5,9 @@ import { getOrder } from "@/lib/orders";
 import { storeAddress } from "@/data/stores";
 import { deliveryLabel, substitutionPolicyLabel } from "@/lib/order-labels";
 import OrderStatusPanel from "@/components/admin/OrderStatusPanel";
+import WhatsAppLink from "@/components/WhatsAppLink";
+import { netTotal } from "@/lib/price";
+import { readyMessage, whatsappLink } from "@/lib/whatsapp";
 import AdminOrderItemsCard from "@/components/admin/AdminOrderItemsCard";
 
 const substitutionBannerClass: Record<string, string> = {
@@ -33,6 +36,14 @@ export default async function AdminOrderDetailPage({
   if (!order) {
     notFound();
   }
+
+  const readyLink =
+    order.status === "listo" && order.storeId
+      ? whatsappLink(
+          order.customerPhone,
+          readyMessage({ ...order, total: netTotal(order) }, order.storeId)
+        )
+      : null;
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10">
@@ -69,6 +80,13 @@ export default async function AdminOrderDetailPage({
             <p className="text-brand-cream/60">{order.customerPhone}</p>
             {order.customerEmail && (
               <p className="text-brand-cream/60">{order.customerEmail}</p>
+            )}
+            {readyLink && (
+              <div className="mt-3">
+                <WhatsAppLink href={readyLink}>
+                  Avisarle por WhatsApp que está listo
+                </WhatsAppLink>
+              </div>
             )}
 
             <div className="mt-4 border-t border-brand-yellow/10 pt-4">

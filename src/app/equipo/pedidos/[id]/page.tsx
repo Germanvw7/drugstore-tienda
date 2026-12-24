@@ -7,6 +7,7 @@ import { formatDateTime } from "@/lib/business-day";
 import { deliveryLabel } from "@/lib/order-labels";
 import { getStaffOrder } from "@/lib/preparation";
 import { requireStaff } from "@/lib/staff";
+import { missingMessage, readyMessage, whatsappLink } from "@/lib/whatsapp";
 
 export default async function StaffOrderPage({
   params,
@@ -16,6 +17,7 @@ export default async function StaffOrderPage({
   const staff = await requireStaff();
   const order = await getStaffOrder((await params).id, staff.storeId);
   if (!order) notFound();
+  const missing = order.items.filter((i) => i.mark === "falta");
 
   return (
     <>
@@ -42,7 +44,13 @@ export default async function StaffOrderPage({
           {order.address && `: ${order.address}`}
         </p>
         <p className="mt-1 text-brand-cream/80">
-          Teléfono: {order.customerPhone}
+          Teléfono:{" "}
+          <a
+            href={`tel:${order.customerPhone.replace(/[^\d+]/g, "")}`}
+            className="font-semibold text-brand-yellow underline"
+          >
+            {order.customerPhone}
+          </a>
         </p>
         {order.notes && (
           <p className="mt-2 rounded-lg bg-brand-yellow/10 px-3 py-2 text-brand-cream">
@@ -50,7 +58,20 @@ export default async function StaffOrderPage({
           </p>
         )}
       </div>
-      <OrderChecklist order={order} />
+      <OrderChecklist
+        order={order}
+        readyLink={whatsappLink(
+          order.customerPhone,
+          readyMessage(order, staff.storeId)
+        )}
+        missingLink={whatsappLink(
+          order.customerPhone,
+          missingMessage(
+            order,
+            missing.map((i) => i.name)
+          )
+        )}
+      />
     </>
   );
 }

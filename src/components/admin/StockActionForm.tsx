@@ -10,9 +10,10 @@ import AmountFields, {
 import { StoreId } from "@/data/stores";
 import { formatQty, roundQty } from "@/lib/quantity";
 import { notifyStockChanged } from "@/lib/stock-events";
+import { WRITE_OFF_REASONS } from "@/lib/write-off";
 import { StoreProduct } from "@/types";
 
-export type StockAction = "conteo" | "ingreso" | "minimo";
+export type StockAction = "conteo" | "ingreso" | "baja" | "minimo";
 
 const inputClass =
   "w-full rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none";
@@ -39,6 +40,7 @@ export default function StockActionForm({
   const [text, setText] = useState(
     action === "minimo" ? (product.alertName ?? "") : ""
   );
+  const [reason, setReason] = useState(WRITE_OFF_REASONS[0]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -60,6 +62,11 @@ export default function StockActionForm({
   } else if (value !== null && product.stock !== null) {
     if (action === "ingreso") {
       preview = `Van a quedar ${formatQty(roundQty(product.stock + value))}.`;
+    } else if (action === "baja") {
+      preview =
+        value > product.stock
+          ? `El sistema marca ${formatQty(product.stock)}.`
+          : `Van a quedar ${formatQty(roundQty(product.stock - value))}.`;
     } else {
       const diff = roundQty(value - product.stock);
       preview =
@@ -85,6 +92,7 @@ export default function StockActionForm({
             : {
                 storeId,
                 type: action,
+                reason: action === "baja" ? reason : undefined,
                 note: text,
                 ...(action === "ingreso"
                   ? amountBody(amount)
@@ -107,6 +115,7 @@ export default function StockActionForm({
 
   const quantityLabel: Partial<Record<StockAction, string>> = {
     conteo: "¿Cuántos hay?",
+    baja: "¿Cuántos se pierden?",
     minimo: "Avisar cuando haya menos de",
   };
 
@@ -115,7 +124,7 @@ export default function StockActionForm({
       onSubmit={handleSubmit}
       className="mt-3 rounded-xl border border-brand-yellow/15 bg-brand-black-soft p-4"
     >
-      <div className="grid gap-3 sm:grid-cols-[minmax(200px,300px)_1fr_auto] sm:items-end">
+      <div className="grid gap-3 sm:flex sm:flex-wrap sm:items-end">
         {action === "ingreso" ? (
           <AmountFields value={amount} onChange={setAmount} />
         ) : (
@@ -132,6 +141,20 @@ export default function StockActionForm({
               onChange={(e) => setQuantity(e.target.value)}
               className={inputClass}
             />
+          </label>
+        )}
+        {action === "baja" && (
+          <label>
+            <span className={labelClass}>Motivo</span>
+            <select
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              className={inputClass}
+            >
+              {WRITE_OFF_REASONS.map((r) => (
+                <option key={r}>{r}</option>
+              ))}
+            </select>
           </label>
         )}
         <label>

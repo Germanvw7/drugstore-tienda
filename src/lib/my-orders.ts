@@ -19,12 +19,37 @@ export type Customer = {
   name: string;
   phone: string;
   email: string;
-  address: string;
+  address: string; // calle y altura
+  floor: string;
+  between: string;
+  reference: string;
 };
 
 const MAX_ORDERS = 30;
-const NO_CUSTOMER: Customer = { name: "", phone: "", email: "", address: "" };
+const NO_CUSTOMER: Customer = {
+  name: "",
+  phone: "",
+  email: "",
+  address: "",
+  floor: "",
+  between: "",
+  reference: "",
+};
 const NO_ORDERS: SavedOrder[] = [];
+
+/** La dirección en una línea, como la lee quien arma o lleva el pedido. */
+export function fullAddress(c: Customer): string {
+  return [
+    [c.address, c.floor]
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(", "),
+    c.between.trim() && `Entre ${c.between.trim()}`,
+    c.reference.trim(),
+  ]
+    .filter(Boolean)
+    .join(". ");
+}
 
 type MyOrdersState = {
   orders: SavedOrder[];
@@ -61,7 +86,8 @@ export function useMyOrders() {
   return {
     ...state,
     orders: hydrated ? state.orders : NO_ORDERS,
-    customer: hydrated ? state.customer : NO_CUSTOMER,
+    // Lo guardado antes puede no tener todos los campos.
+    customer: hydrated ? { ...NO_CUSTOMER, ...state.customer } : NO_CUSTOMER,
     hydrated,
   };
 }

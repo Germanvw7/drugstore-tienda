@@ -45,19 +45,7 @@ export default function AdminProductsTable({
       const res = await fetch(`/api/admin/products/${product.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: product.name,
-          category: product.category,
-          description: product.description,
-          unit: product.unit,
-          retailPrice: product.retailPrice,
-          wholesalePrice: product.wholesalePrice,
-          wholesaleMinQty: product.wholesaleMinQty,
-          featured: product.featured,
-          onSale: product.onSale,
-          originalPrice: product.originalPrice,
-          active: !product.active,
-        }),
+        body: JSON.stringify({ ...product, active: !product.active }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);

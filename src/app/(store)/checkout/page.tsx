@@ -12,7 +12,7 @@ import {
   unitPriceFor,
 } from "@/lib/price";
 import { stores, storeAddress } from "@/data/stores";
-import { Customer, useMyOrders } from "@/lib/my-orders";
+import { Customer, fullAddress, useMyOrders } from "@/lib/my-orders";
 import { useShop } from "@/lib/shop-store";
 import { storeInfo } from "@/data/store-info";
 import { DeliveryMethod, PaymentMethod, SubstitutionPolicy } from "@/types";
@@ -31,7 +31,8 @@ export default function CheckoutPage() {
   // Lo que no tocó se completa con los datos de su último pedido.
   const { customer: saved, remember } = useMyOrders();
   const [draft, setDraft] = useState<Partial<Customer>>({});
-  const { name, phone, email, address } = { ...saved, ...draft };
+  const customer = { ...saved, ...draft };
+  const { name, phone, email, address } = customer;
   const edit = (field: keyof Customer) => (e: { target: { value: string } }) =>
     setDraft((d) => ({ ...d, [field]: e.target.value }));
   const [deliveryMethod, setDeliveryMethod] =
@@ -65,8 +66,8 @@ export default function CheckoutPage() {
       setError("Elegí a qué local le comprás.");
       return;
     }
-    if (deliveryMethod === "envio" && address.trim().length < 5) {
-      setError("Ingresá una dirección de entrega válida.");
+    if (deliveryMethod === "envio" && !/\d|s\/n/i.test(address)) {
+      setError("Poné la calle y la altura. Si no tiene número, escribí s/n.");
       return;
     }
 
@@ -97,7 +98,8 @@ export default function CheckoutPage() {
           customerPhone: phone,
           customerEmail: email || undefined,
           deliveryMethod,
-          address: deliveryMethod === "envio" ? address : undefined,
+          address:
+            deliveryMethod === "envio" ? fullAddress(customer) : undefined,
           notes: notes || undefined,
           paymentMethod,
           cashWith,
@@ -138,7 +140,7 @@ export default function CheckoutPage() {
             quantity,
           })),
         },
-        { name, phone, email, address }
+        customer
       );
       clear();
 
@@ -283,14 +285,28 @@ export default function CheckoutPage() {
             </div>
 
             {deliveryMethod === "envio" && (
-              <input
-                required
-                placeholder="Dirección completa"
-                autoComplete="street-address"
-                value={address}
-                onChange={edit("address")}
-                className="mt-3 w-full rounded-lg border border-brand-yellow/20 bg-brand-black-soft px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none"
-              />
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {(
+                  [
+                    ["address", "Calle y altura", "address-line1"],
+                    ["floor", "Piso y depto (opcional)", "address-line2"],
+                    ["between", "Entre qué calles (opcional)", "off"],
+                    ["reference", "Referencia (opcional)", "off"],
+                  ] as const
+                ).map(([field, label, autoComplete]) => (
+                  <input
+                    key={field}
+                    required={field === "address"}
+                    maxLength={80}
+                    placeholder={label}
+                    aria-label={label}
+                    autoComplete={autoComplete}
+                    value={customer[field]}
+                    onChange={edit(field)}
+                    className="rounded-lg border border-brand-yellow/20 bg-brand-black-soft px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none"
+                  />
+                ))}
+              </div>
             )}
           </div>
 

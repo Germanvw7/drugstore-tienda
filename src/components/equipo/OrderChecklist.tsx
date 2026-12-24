@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import WhatsAppLink from "@/components/WhatsAppLink";
 import { substitutionPolicyLabel } from "@/lib/order-labels";
 import { formatQty } from "@/lib/quantity";
 import { send } from "@/lib/send";
@@ -11,7 +12,15 @@ const primaryClass =
   "w-full rounded-full bg-brand-yellow py-3.5 font-display text-lg font-bold text-brand-ink disabled:opacity-40";
 
 /** Lista para ir tildando mientras se arma el pedido. */
-export default function OrderChecklist({ order }: { order: StaffOrder }) {
+export default function OrderChecklist({
+  order,
+  readyLink,
+  missingLink,
+}: {
+  order: StaffOrder;
+  readyLink: string | null; // null si el teléfono no sirve para WhatsApp
+  missingLink: string | null;
+}) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -118,6 +127,15 @@ export default function OrderChecklist({ order }: { order: StaffOrder }) {
             Para lo que falta, el cliente pidió:{" "}
             <strong>{substitutionPolicyLabel[order.substitutionPolicy]}</strong>
           </p>
+          {editable &&
+            order.substitutionPolicy === "consultar" &&
+            missingLink && (
+              <div className="mt-3">
+                <WhatsAppLink href={missingLink}>
+                  Preguntarle por WhatsApp
+                </WhatsAppLink>
+              </div>
+            )}
           {editable && order.substitutionPolicy !== "no_reemplazar" && (
             <ul className="mt-3 flex flex-col gap-2">
               {missing.map((item) => (
@@ -175,6 +193,11 @@ export default function OrderChecklist({ order }: { order: StaffOrder }) {
         )}
         {order.status === "listo" && (
           <>
+            {readyLink && (
+              <WhatsAppLink href={readyLink}>
+                Avisarle por WhatsApp que está listo
+              </WhatsAppLink>
+            )}
             <button
               type="button"
               disabled={saving}

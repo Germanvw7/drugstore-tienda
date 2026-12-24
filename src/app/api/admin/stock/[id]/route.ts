@@ -2,7 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { isStoreId } from "@/data/stores";
 import { getAdminProduct } from "@/lib/products";
 import { parseBoxes, parseQty } from "@/lib/quantity";
-import { addIncoming, setCount, setStockAlert, StockError } from "@/lib/stock";
+import {
+  addIncoming,
+  setCount,
+  setStockAlert,
+  StockError,
+  writeOff,
+} from "@/lib/stock";
+import { WRITE_OFF_REASONS } from "@/lib/write-off";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -10,7 +17,7 @@ function badRequest(error: string) {
   return NextResponse.json({ error }, { status: 400 });
 }
 
-/** Ingreso de mercadería o corrección por conteo. */
+/** Ingreso de mercadería, baja o corrección por conteo. */
 export async function POST(req: NextRequest, { params }: Context) {
   const { id } = await params;
   if (!(await getAdminProduct(id))) {
@@ -33,6 +40,13 @@ export async function POST(req: NextRequest, { params }: Context) {
       if (amount === null)
         return badRequest("Ingresá una cantidad mayor a cero.");
       await addIncoming(id, storeId, amount, { note });
+    } else if (body?.type === "baja") {
+      const quantity = parseQty(body.quantity, "positive");
+      if (quantity === null)
+        return badRequest("Ingresá una cantidad mayor a cero.");
+      if (!WRITE_OFF_REASONS.includes(body.reason))
+        return badRequest("Elegí el motivo.");
+      await writeOff(id, storeId, quantity, body.reason, note);
     } else if (body?.type === "conteo") {
       const quantity = parseQty(body.quantity, "zero");
       if (quantity === null)

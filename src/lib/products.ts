@@ -241,6 +241,35 @@ export async function updateProduct(
   return (await getProductById(id)) as Product;
 }
 
+export type PriceChange = {
+  id: string;
+  retailPrice: number;
+  wholesalePrice?: number;
+};
+
+/** Guarda precios nuevos. El que no tenía precio pasa a verse en la tienda. */
+export async function updatePrices(changes: PriceChange[]): Promise<number> {
+  return transaction(async () => {
+    let updated = 0;
+    for (const change of changes) {
+      updated += await db.run(
+        `UPDATE products SET
+          active = CASE WHEN retailPrice <= 0 THEN 1 ELSE active END,
+          retailPrice = ?, wholesalePrice = COALESCE(?, wholesalePrice),
+          updatedAt = ?
+        WHERE id = ?`,
+        [
+          change.retailPrice,
+          change.wholesalePrice ?? null,
+          new Date().toISOString(),
+          change.id,
+        ]
+      );
+    }
+    return updated;
+  });
+}
+
 export async function deleteProduct(id: string): Promise<void> {
   await transaction(async () => {
     await db.run(`DELETE FROM products WHERE id = ?`, [id]);

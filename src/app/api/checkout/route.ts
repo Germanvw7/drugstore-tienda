@@ -31,6 +31,7 @@ const VALID_SUBSTITUTION_POLICIES: SubstitutionPolicy[] = [
 // más alto porque muchos celulares comparten la misma.
 const MAX_WAITING = 4;
 const MAX_PER_HOUR = 20;
+const MAX_ADDRESS = 400;
 const HOUR_MS = 60 * 60 * 1000;
 
 type CheckoutBody = {
@@ -115,6 +116,12 @@ export async function POST(req: NextRequest) {
   if (body.deliveryMethod === "envio" && !body.address?.trim()) {
     return NextResponse.json(
       { error: "Falta la dirección de entrega." },
+      { status: 400 }
+    );
+  }
+  if ((body.address?.length ?? 0) > MAX_ADDRESS) {
+    return NextResponse.json(
+      { error: "La dirección es muy larga." },
       { status: 400 }
     );
   }

@@ -46,6 +46,7 @@ export type StoreProduct = AdminProduct & {
 
 export type StockMovementType =
   | "ingreso"
+  | "baja"
   | "conteo"
   | "venta"
   | "venta_anulada"

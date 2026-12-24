@@ -28,12 +28,16 @@ Encargos se manejan por local, con un selector arriba. Desde ahí podés:
 - **Ventas**: ventas del mostrador, con precio mayorista automático y totales
   del día por sección. Anular una venta devuelve el stock. La jornada arranca a
   la hora de `dayStartsAtHour` en `src/data/store-info.ts`.
+- **Bajas**: en Stock, "Baja" descuenta lo vencido, roto o perdido y guarda el
+  motivo en el historial.
 - **Encargos**: pedidos a proveedores. Se suman al stock cuando se reciben.
 - **Productos**: cargar, editar, ocultar (sin borrar) o eliminar productos,
   marcar cuáles aparecen destacados en el Inicio, y marcar cuáles están en
   **oferta** (con un precio anterior opcional para mostrar el descuento
   tachado). Los cambios se ven al instante en la tienda — no hace falta
   tocar código ni redeployar.
+- **Cambiar precios** (en Productos): muestra todos los precios juntos para
+  escribir los nuevos o sumar un porcentaje por categoría, y se guardan de una.
 - **Alcohol**: los productos marcados "Tiene alcohol (+18)" piden al cliente
   confirmar que es mayor, y al empleado, que pida el DNI al entregar.
 - **Hoy**: pedidos por entregar, vendido en cada local (mostrador y página),

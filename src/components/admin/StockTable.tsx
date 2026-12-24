@@ -118,6 +118,7 @@ export default function StockTable({
             const actions: { value: StockAction; label: string }[] = [
               { value: "conteo", label: "Contar" },
               { value: "ingreso", label: "Ingreso" },
+              { value: "baja", label: "Baja" },
               { value: "minimo", label: "Mínimo" },
             ];
             return (
@@ -146,16 +147,17 @@ export default function StockTable({
                     {actions.map((a) => {
                       const active =
                         open?.id === p.id && open.action === a.value;
+                      const needsCount =
+                        p.stock === null &&
+                        (a.value === "ingreso" || a.value === "baja");
                       return (
                         <button
                           key={a.value}
                           type="button"
                           aria-expanded={active}
-                          disabled={a.value === "ingreso" && p.stock === null}
+                          disabled={needsCount}
                           title={
-                            a.value === "ingreso" && p.stock === null
-                              ? "Primero contá cuántos hay"
-                              : undefined
+                            needsCount ? "Primero contá cuántos hay" : undefined
                           }
                           onClick={() => toggle(p.id, a.value)}
                           className={`rounded-full border px-3 py-1.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${

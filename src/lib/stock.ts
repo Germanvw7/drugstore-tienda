@@ -236,6 +236,36 @@ export async function addIncoming(
   });
 }
 
+/** Descuenta lo que se tiró o se perdió. No puede ser más de lo que hay. */
+export async function writeOff(
+  productId: string,
+  storeId: StoreId,
+  quantity: number,
+  reason: string,
+  note?: string
+) {
+  await transaction(async () => {
+    const row = await getStockRow(productId, storeId);
+    if (!row) throw new StockError("Producto no encontrado.");
+    if (row.stock === null) {
+      throw new StockError("Este producto está sin contar. Contalo primero.");
+    }
+    if (quantity > row.stock) {
+      throw new StockError(
+        `El sistema marca ${formatQty(Math.max(0, row.stock))}. Si hay más, contalo primero.`
+      );
+    }
+    await applyMovement(
+      productId,
+      storeId,
+      "baja",
+      row.stock,
+      roundQty(row.stock - quantity),
+      { note: note ? `${reason}. ${note}` : reason }
+    );
+  });
+}
+
 /** Lo último que cargó un empleado en su local, para que pueda revisarlo. */
 export async function listStaffLoads(
   staffName: string,
