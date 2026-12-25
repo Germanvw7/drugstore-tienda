@@ -19,11 +19,15 @@ export default function AdminNav() {
     router.refresh();
   }
 
+  // Los encargos son una parte de Control de stock.
+  const section = pathname.startsWith("/admin/encargos")
+    ? "/admin/stock"
+    : pathname;
+
   const links = [
     { href: "/admin", label: "Hoy" },
-    { href: "/admin/stock", label: "Stock" },
+    { href: "/admin/stock", label: "Control de stock" },
     { href: "/admin/ventas", label: "Ventas" },
-    { href: "/admin/encargos", label: "Encargos" },
     { href: "/admin/productos", label: "Productos" },
     { href: "/admin/ofertas", label: "Ofertas" },
     { href: "/admin/pedidos", label: "Pedidos" },
@@ -31,6 +35,8 @@ export default function AdminNav() {
     { href: "/admin/envios", label: "Envíos" },
     { href: "/admin/empleados", label: "Accesos" },
   ];
+
+  const current = links.findLast((l) => section.startsWith(l.href))?.href;
 
   return (
     <header className="print:hidden border-b border-brand-yellow/15 bg-brand-black-soft">
@@ -45,11 +51,7 @@ export default function AdminNav() {
                 key={link.href}
                 href={link.href}
                 className={`text-sm font-semibold transition-colors ${
-                  (
-                    link.href === "/admin"
-                      ? pathname === "/admin"
-                      : pathname.startsWith(link.href)
-                  )
+                  link.href === current
                     ? "text-brand-yellow"
                     : "text-brand-cream/70 hover:text-brand-cream"
                 }`}

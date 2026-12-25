@@ -4,7 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { formatDateTime } from "@/lib/business-day";
-import { formatQty } from "@/lib/quantity";
+import AmountFields, {
+  AmountDraft,
+  amountUnits,
+  amountUnitsPerBox,
+  draftOf,
+} from "@/components/AmountFields";
+import { formatQty, orderedLabel } from "@/lib/quantity";
 import { notifyStockChanged } from "@/lib/stock-events";
 import { purchaseMessage, whatsappLink } from "@/lib/whatsapp";
 import WhatsAppLink from "@/components/WhatsAppLink";
@@ -21,13 +27,25 @@ function PendingPurchase({
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<"idle" | "receiving" | "cancelling">("idle");
-  const [received, setReceived] = useState<Record<string, string>>(() =>
+  const [received, setReceived] = useState<
+    Record<string, { amount: AmountDraft; expiresOn: string }>
+  >(() =>
     Object.fromEntries(
-      purchase.items.map((i) => [i.productId, String(i.quantity)])
+      purchase.items.map((i) => [
+        i.productId,
+        { amount: draftOf(i.quantity, i.unitsPerBox), expiresOn: "" },
+      ])
     )
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function edit(
+    productId: string,
+    change: { amount?: AmountDraft; expiresOn?: string }
+  ) {
+    setReceived((r) => ({ ...r, [productId]: { ...r[productId], ...change } }));
+  }
 
   async function send(body: object) {
     setSaving(true);
@@ -70,42 +88,48 @@ function PendingPurchase({
           e.preventDefault();
           send({
             action: "recibir",
-            received: purchase.items.map((i) => ({
-              productId: i.productId,
-              quantity: Number(received[i.productId]),
-            })),
+            received: purchase.items.map((i) => {
+              const { amount, expiresOn } = received[i.productId];
+              return {
+                productId: i.productId,
+                quantity: amountUnits(amount),
+                unitsPerBox: amountUnitsPerBox(amount),
+                expiresOn,
+              };
+            }),
           });
         }}
       >
         <ul className="mt-3 divide-y divide-brand-yellow/10 text-sm">
           {purchase.items.map((i) => (
-            <li
-              key={i.productId}
-              className="flex items-center justify-between gap-3 py-2"
-            >
-              <span className="text-brand-cream">
-                {formatQty(i.quantity)}× {i.name}
-              </span>
+            <li key={i.productId} className="py-3">
+              <p className="font-semibold text-brand-cream">
+                {orderedLabel(i)} {i.name}
+              </p>
               {mode === "receiving" && (
-                <label className="flex items-center gap-2 text-brand-cream/70">
-                  Llegaron
-                  <input
-                    required
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    step="any"
-                    value={received[i.productId]}
-                    aria-label={`Llegaron de ${i.name}`}
-                    onChange={(e) =>
-                      setReceived((r) => ({
-                        ...r,
-                        [i.productId]: e.target.value,
-                      }))
-                    }
-                    className="w-24 rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-1.5 text-brand-cream focus:border-brand-yellow focus:outline-none"
+                <div className="mt-3 grid gap-3 sm:flex sm:items-end">
+                  <AmountFields
+                    value={received[i.productId].amount}
+                    onChange={(amount) => edit(i.productId, { amount })}
+                    quantityLabel="¿Cuántos llegaron?"
+                    productName={i.name}
+                    allowZero
                   />
-                </label>
+                  <label>
+                    <span className="mb-1 block text-sm font-semibold text-brand-cream/80">
+                      Vence (opcional)
+                    </span>
+                    <input
+                      type="date"
+                      aria-label={`Vencimiento de ${i.name}`}
+                      value={received[i.productId].expiresOn}
+                      onChange={(e) =>
+                        edit(i.productId, { expiresOn: e.target.value })
+                      }
+                      className="w-full rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream scheme-dark light:scheme-light focus:border-brand-yellow focus:outline-none"
+                    />
+                  </label>
+                </div>
               )}
             </li>
           ))}
@@ -267,7 +291,7 @@ export default function PurchaseList({
                     .map((i) =>
                       p.status === "recibido" && i.received !== i.quantity
                         ? `${i.name}: ${formatQty(i.received ?? 0)} de ${formatQty(i.quantity)}`
-                        : `${formatQty(i.quantity)}× ${i.name}`
+                        : `${orderedLabel(i)} ${i.name}`
                     )
                     .join(", ")}
                 </span>

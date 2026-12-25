@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { isStoreId, storeAddress, stores } from "@/data/stores";
 import { currentAdminStore } from "@/lib/admin-store";
 import { listStoreProducts } from "@/lib/products";
-import { formatQty } from "@/lib/quantity";
+import { stockLabel } from "@/lib/quantity";
 import { listMovements } from "@/lib/stock";
 import { formatDateTime } from "@/lib/business-day";
 import { StockMovementType } from "@/types";
@@ -39,10 +39,10 @@ export default async function StockHistoryPage({
   return (
     <div className="mx-auto max-w-4xl px-4 py-10">
       <Link
-        href={`/admin/stock?seccion=${product.section}`}
+        href={`/admin/stock?rubro=${product.category}`}
         className="text-sm text-brand-cream/60 hover:text-brand-cream"
       >
-        ← Volver a stock
+        ← Volver a control de stock
       </Link>
       <h1 className="mt-2 font-display text-2xl font-extrabold text-brand-cream">
         {product.name}
@@ -52,11 +52,11 @@ export default async function StockHistoryPage({
         {" · "}
         {product.stock === null
           ? "sin contar"
-          : `hay ${formatQty(product.stock)}`}
+          : `hay ${stockLabel(product.stock, product)}`}
         {" · "}
         {product.minStock === null
           ? "sin mínimo"
-          : `mínimo ${formatQty(product.minStock)}`}
+          : `mínimo ${stockLabel(product.minStock, product)}`}
       </p>
 
       <nav className="mt-3 flex flex-wrap gap-4 text-sm" aria-label="Local">
@@ -132,10 +132,10 @@ export default async function StockHistoryPage({
                     }`}
                   >
                     {m.delta > 0 ? "+" : ""}
-                    {formatQty(m.delta)}
+                    {stockLabel(m.delta, product)}
                   </td>
                   <td className="px-2.5 py-3 sm:px-4 text-right tabular-nums text-brand-cream">
-                    {formatQty(m.stockAfter)}
+                    {stockLabel(m.stockAfter, product)}
                   </td>
                 </tr>
               ))}

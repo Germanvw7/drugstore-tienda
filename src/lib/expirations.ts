@@ -1,10 +1,15 @@
 import { nanoid } from "nanoid";
 import { StoreId } from "@/data/stores";
-import { addDays, businessDay, isValidDay } from "@/lib/business-day";
+import {
+  addDays,
+  businessDay,
+  daysUntil,
+  isValidDay,
+  SOON_DAYS,
+  timeLeft,
+} from "@/lib/business-day";
 import { db } from "@/lib/db";
-import { Expiration } from "@/types";
-
-const SOON_DAYS = 15;
+import { Expiration, ExpirationAlert } from "@/types";
 
 /** Lo que vence hasta este día se avisa en la pantalla "Hoy". */
 export function soonLimit(): string {
@@ -32,14 +37,30 @@ export async function addExpiration(
 
 /** Primero lo que vence antes. Lo que ya no tiene stock no se muestra. */
 export async function listExpirations(): Promise<Expiration[]> {
-  return db.all<Expiration>(
-    `SELECT e.*, p.name FROM expirations e
+  const rows = await db.all<
+    Omit<Expiration, "countByBox"> & { countByBox: number }
+  >(
+    `SELECT e.id, e.productId, e.storeId, e.day, e.quantity, p.name,
+         p.countByBox, p.unitsPerBox FROM expirations e
        JOIN products p ON p.id = e.productId
        LEFT JOIN product_stock s
          ON s.productId = e.productId AND s.storeId = e.storeId
        WHERE s.stock IS NULL OR s.stock > 0
        ORDER BY e.day, p.name COLLATE NOCASE`
   );
+  return rows.map((r) => ({ ...r, countByBox: Boolean(r.countByBox) }));
+}
+
+/** Lo vencido y lo que vence pronto, con el texto del aviso. */
+export async function listExpirationAlerts(): Promise<ExpirationAlert[]> {
+  const limit = soonLimit();
+  return (await listExpirations())
+    .filter((e) => e.day <= limit)
+    .map((e) => ({
+      id: e.id,
+      storeId: e.storeId,
+      message: `${e.name}: ${timeLeft(daysUntil(e.day)).toLowerCase()}`,
+    }));
 }
 
 export async function deleteExpiration(id: string) {

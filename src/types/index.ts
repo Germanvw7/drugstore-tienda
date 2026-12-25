@@ -61,6 +61,7 @@ export type StockSection = "mercaderia" | "descartables";
 export type AdminProduct = Product & {
   section: StockSection;
   unitsPerBox?: number; // de la última carga por caja
+  countByBox: boolean; // el stock se guarda en unidades y se muestra en cajas
   barcodes: string[]; // puede tener varios, por ejemplo uno por gusto
   cost?: number; // lo que les cuesta a los dueños
   alertName?: string; // en plural, para el aviso: "cajas de pizza"
@@ -101,6 +102,7 @@ export type StockAlert = {
   storeId: StoreId;
   message: string;
   stock: number;
+  left: string; // "3 cajas y 2 unidades"
   section: StockSection;
 };
 
@@ -265,8 +267,9 @@ export type Order = {
 export type PurchaseItem = {
   productId: string;
   name: string;
-  quantity: number;
+  quantity: number; // siempre en unidades
   received?: number;
+  unitsPerBox?: number; // si se encargó por cajas
 };
 
 export type SupplierInput = {
@@ -286,6 +289,15 @@ export type Expiration = {
   storeId: StoreId;
   day: string;
   quantity: number | null; // cuánto llegó con esa fecha
+  countByBox: boolean;
+  unitsPerBox: number | null;
+};
+
+/** Algo que está por vencer o ya venció, para los avisos. */
+export type ExpirationAlert = {
+  id: string;
+  storeId: StoreId;
+  message: string;
 };
 
 /** Cómo se cobran los envíos. Lo cambian los dueños desde el panel. */

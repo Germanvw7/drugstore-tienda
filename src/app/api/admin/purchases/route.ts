@@ -18,16 +18,18 @@ export async function POST(req: NextRequest) {
     return badRequest("Agregá al menos un producto.");
   }
 
-  const quantities = new Map<string, number>();
+  const lines = new Map<string, { quantity: number; unitsPerBox?: number }>();
   for (const item of body.items) {
     const quantity = parseQty(item?.quantity, "positive");
     if (typeof item?.productId !== "string" || quantity === null) {
       return badRequest("Revisá las cantidades del encargo.");
     }
-    quantities.set(
-      item.productId,
-      (quantities.get(item.productId) ?? 0) + quantity
-    );
+    const unitsPerBox = parseQty(item.unitsPerBox, "positive") ?? undefined;
+    const previous = lines.get(item.productId);
+    lines.set(item.productId, {
+      quantity: (previous?.quantity ?? 0) + quantity,
+      unitsPerBox,
+    });
   }
 
   try {
@@ -38,10 +40,7 @@ export async function POST(req: NextRequest) {
         typeof body.note === "string" && body.note.trim()
           ? body.note.trim().slice(0, 500)
           : undefined,
-      lines: [...quantities].map(([productId, quantity]) => ({
-        productId,
-        quantity,
-      })),
+      lines: [...lines].map(([productId, line]) => ({ productId, ...line })),
     });
     return NextResponse.json({ purchase }, { status: 201 });
   } catch (err) {

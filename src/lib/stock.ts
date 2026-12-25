@@ -2,7 +2,13 @@ import { db, transaction } from "@/lib/db";
 import { storeAddress, StoreId, stores } from "@/data/stores";
 import { addExpiration } from "@/lib/expirations";
 import { currentOwner } from "@/lib/owners";
-import { formatQty, roundQty } from "@/lib/quantity";
+import {
+  formatQty,
+  lowStockMessage,
+  roundQty,
+  stockLabel,
+} from "@/lib/quantity";
+import { setCounting } from "@/lib/products";
 import { sectionOf } from "@/lib/sections";
 import {
   StaffLoad,
@@ -370,11 +376,14 @@ export async function setCount(
   productId: string,
   storeId: StoreId,
   counted: number,
-  note?: string
+  note?: string,
+  /** Cómo se contó: en cajas de tantas unidades, o por unidad (null). */
+  unitsPerBox?: number | null
 ) {
   await transaction(async () => {
     const row = await getStockRow(productId, storeId);
     if (!row) throw new StockError("Producto no encontrado.");
+    if (unitsPerBox !== undefined) await setCounting(productId, unitsPerBox);
     await applyMovement(productId, storeId, "conteo", row.stock ?? 0, counted, {
       note,
     });
@@ -389,13 +398,22 @@ export async function setCount(
 export async function receiveStock(
   refId: string,
   storeId: StoreId,
-  lines: Line[]
+  lines: (Line & { unitsPerBox?: number; expiresOn?: string | null })[]
 ): Promise<string[]> {
   const uncounted: string[] = [];
-  for (const { productId, quantity } of lines) {
+  for (const { productId, quantity, unitsPerBox, expiresOn } of lines) {
     if (quantity <= 0) continue;
     const row = await getStockRow(productId, storeId);
     if (!row) continue;
+    if (unitsPerBox) {
+      await db.run(`UPDATE products SET unitsPerBox = ? WHERE id = ?`, [
+        unitsPerBox,
+        productId,
+      ]);
+    }
+    if (expiresOn) {
+      await addExpiration(productId, storeId, expiresOn, quantity);
+    }
     if (row.stock === null) {
       uncounted.push(row.name);
       continue;
@@ -406,7 +424,15 @@ export async function receiveStock(
       "encargo",
       row.stock,
       roundQty(row.stock + quantity),
-      { refId }
+      {
+        refId,
+        note: unitsPerBox
+          ? boxesLabel({
+              count: roundQty(quantity / unitsPerBox),
+              units: unitsPerBox,
+            })
+          : undefined,
+      }
     );
   }
   return uncounted;
@@ -457,7 +483,8 @@ export async function listMovements(
 /** Productos contados que quedaron por debajo del mínimo de su local. */
 export async function listStockAlerts(): Promise<StockAlert[]> {
   const rows =
-    (await db.all(`SELECT p.id, p.name, p.category, p.alertName, s.storeId, s.stock, s.minStock
+    (await db.all(`SELECT p.id, p.name, p.category, p.alertName, p.countByBox, p.unitsPerBox,
+         s.storeId, s.stock, s.minStock
        FROM product_stock s JOIN products p ON p.id = s.productId
        WHERE s.stock < s.minStock
        ORDER BY s.stock / s.minStock, p.name COLLATE NOCASE`)) as {
@@ -465,17 +492,21 @@ export async function listStockAlerts(): Promise<StockAlert[]> {
       name: string;
       category: string;
       alertName: string | null;
+      countByBox: number;
+      unitsPerBox: number | null;
       storeId: StoreId;
       stock: number;
       minStock: number;
     }[];
-  return rows.map((r) => ({
-    productId: r.id,
-    storeId: r.storeId,
-    message: `Hay menos de ${formatQty(r.minStock)} ${
-      r.alertName ?? `de "${r.name}"`
-    }`,
-    stock: r.stock,
-    section: sectionOf(r.category),
-  }));
+  return rows.map((r) => {
+    const product = { ...r, countByBox: Boolean(r.countByBox) };
+    return {
+      productId: r.id,
+      storeId: r.storeId,
+      message: lowStockMessage(r.minStock, product),
+      stock: r.stock,
+      left: stockLabel(r.stock, product),
+      section: sectionOf(r.category),
+    };
+  });
 }

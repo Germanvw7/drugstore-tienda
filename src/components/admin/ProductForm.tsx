@@ -37,6 +37,10 @@ export default function ProductForm({ product }: { product?: AdminProduct }) {
   );
   const [active, setActive] = useState(product?.active ?? true);
   const [alcohol, setAlcohol] = useState(product?.alcohol ?? false);
+  const [countByBox, setCountByBox] = useState(product?.countByBox ?? false);
+  const [unitsPerBox, setUnitsPerBox] = useState(
+    String(product?.unitsPerBox ?? "")
+  );
   const [barcodes, setBarcodes] = useState(product?.barcodes.join(", ") ?? "");
   const [initialStock, setInitialStock] = useState<
     Partial<Record<StoreId, string>>
@@ -88,11 +92,19 @@ export default function ProductForm({ product }: { product?: AdminProduct }) {
       active,
       alcohol,
       barcodes: barcodes.split(/[\s,;]+/).filter(Boolean),
+      unitsPerBox: countByBox ? Number(unitsPerBox) : null,
       initialStock: isEdit
         ? undefined
         : stores.flatMap((s) =>
             initialStock[s.id]
-              ? [{ storeId: s.id, quantity: Number(initialStock[s.id]) }]
+              ? [
+                  {
+                    storeId: s.id,
+                    quantity:
+                      Number(initialStock[s.id]) *
+                      (countByBox ? Number(unitsPerBox) : 1),
+                  },
+                ]
               : []
           ),
     };
@@ -305,10 +317,48 @@ export default function ProductForm({ product }: { product?: AdminProduct }) {
         </div>
       </div>
 
+      <fieldset className="rounded-lg border border-brand-yellow/20 p-4">
+        <legend className="px-1 text-sm font-semibold text-brand-cream/80">
+          ¿Cómo cuentan el stock?
+        </legend>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-brand-cream">
+          {[false, true].map((byBox) => (
+            <label key={String(byBox)} className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="countByBox"
+                checked={countByBox === byBox}
+                onChange={() => setCountByBox(byBox)}
+                className="h-4 w-4 accent-brand-yellow"
+              />
+              {byBox ? "Por cajas" : "Por unidades"}
+            </label>
+          ))}
+        </div>
+        {countByBox && (
+          <label className="mt-3 block text-sm text-brand-cream/80">
+            ¿Cuántas unidades trae cada caja?
+            <input
+              required
+              type="number"
+              inputMode="decimal"
+              min={0.001}
+              step="any"
+              value={unitsPerBox}
+              onChange={(e) => setUnitsPerBox(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream focus:border-brand-yellow focus:outline-none"
+            />
+            <span className="mt-1 block text-xs text-brand-cream/50">
+              Si se vende la caja entera, poné 1.
+            </span>
+          </label>
+        )}
+      </fieldset>
+
       {!isEdit && (
         <fieldset className="rounded-lg border border-brand-yellow/20 p-4">
           <legend className="px-1 text-sm font-semibold text-brand-cream/80">
-            ¿Cuántos hay ahora?
+            {countByBox ? "¿Cuántas cajas hay ahora?" : "¿Cuántos hay ahora?"}
           </legend>
           <div className="grid gap-4 sm:grid-cols-2">
             {stores.map((s) => (

@@ -5,11 +5,13 @@ import { useState } from "react";
 import { nanoid } from "nanoid";
 import AmountFields, {
   amountBody,
-  amountTotal,
+  amountUnits,
+  amountUnitsPerBox,
+  draftOf,
   emptyAmount,
 } from "@/components/AmountFields";
 import { StoreId } from "@/data/stores";
-import { formatQty, roundQty } from "@/lib/quantity";
+import { lowStockMessage, roundQty, stockLabel } from "@/lib/quantity";
 import { notifyStockChanged } from "@/lib/stock-events";
 import { WRITE_OFF_REASONS } from "@/lib/write-off";
 import { StoreProduct } from "@/types";
@@ -36,12 +38,15 @@ export default function StockActionForm({
   onDone: () => void;
 }) {
   const router = useRouter();
-  const [quantity, setQuantity] = useState(
+  const incoming = action === "ingreso" || action === "pase";
+  const [amount, setAmount] = useState(() =>
     action === "minimo" && product.minStock !== null
-      ? String(product.minStock)
-      : ""
+      ? draftOf(
+          product.minStock,
+          product.countByBox ? product.unitsPerBox : undefined
+        )
+      : emptyAmount(product.unitsPerBox, incoming || product.countByBox)
   );
-  const [amount, setAmount] = useState(() => emptyAmount(product.unitsPerBox));
   const [text, setText] = useState(
     action === "minimo" ? (product.alertName ?? "") : ""
   );
@@ -52,13 +57,12 @@ export default function StockActionForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const byBox = action === "ingreso" || action === "pase";
   const targetUncounted = action === "pase" && otherStock === null;
-  const value = byBox
-    ? amountTotal(amount)
-    : quantity === ""
-      ? null
-      : Number(quantity);
+  const value = amountUnits(amount);
+  // Como se está escribiendo, que puede no ser como se venía contando.
+  const unitsPerBox = amountUnitsPerBox(amount);
+  const counting = { countByBox: Boolean(unitsPerBox), unitsPerBox };
+  const label = (quantity: number) => stockLabel(quantity, counting);
 
   let preview: string | null = null;
   if (targetUncounted) {
@@ -67,27 +71,29 @@ export default function StockActionForm({
     preview =
       value === null
         ? "Sin mínimo no hay alertas para este producto."
-        : `El aviso va a decir: “Hay menos de ${formatQty(value)} ${
-            text.trim() || `de "${product.name}"`
-          }”`;
+        : `El aviso va a decir: “${lowStockMessage(value, {
+            // El aviso usa la forma de contar del producto.
+            ...product,
+            alertName: text.trim(),
+          })}”`;
   } else if (value !== null && product.stock !== null) {
     if (action === "ingreso") {
-      preview = `Van a quedar ${formatQty(roundQty(product.stock + value))}.`;
+      preview = `Van a quedar ${label(roundQty(product.stock + value))}.`;
     } else if (action === "baja" || action === "pase") {
       preview =
         value > product.stock
-          ? `El sistema marca ${formatQty(product.stock)}.`
+          ? `El sistema marca ${label(product.stock)}.`
           : action === "pase"
-            ? `Acá van a quedar ${formatQty(roundQty(product.stock - value))} y en ${otherStore.address}, ${formatQty(roundQty((otherStock ?? 0) + value))}.`
-            : `Van a quedar ${formatQty(roundQty(product.stock - value))}.`;
+            ? `Acá van a quedar ${label(roundQty(product.stock - value))} y en ${otherStore.address}, ${label(roundQty((otherStock ?? 0) + value))}.`
+            : `Van a quedar ${label(roundQty(product.stock - value))}.`;
     } else {
       const diff = roundQty(value - product.stock);
       preview =
         diff === 0
           ? "Coincide con lo que marca el sistema."
-          : `El sistema marca ${formatQty(product.stock)}: ${
+          : `El sistema marca ${label(product.stock)}: ${
               diff > 0 ? "sobran" : "faltan"
-            } ${formatQty(Math.abs(diff))}.`;
+            } ${label(Math.abs(diff))}.`;
     }
   }
 
@@ -109,7 +115,10 @@ export default function StockActionForm({
                 note: text,
                 expiresOn: action === "ingreso" ? expiresOn : undefined,
                 ...(action === "pase" && { to: otherStore.id, refId }),
-                ...(byBox ? amountBody(amount) : { quantity: value }),
+                ...(incoming ? amountBody(amount) : { quantity: value }),
+                ...(action === "conteo" && {
+                  unitsPerBox: unitsPerBox ?? null,
+                }),
               }
         ),
       });
@@ -129,6 +138,7 @@ export default function StockActionForm({
   const quantityLabel: Partial<Record<StockAction, string>> = {
     conteo: "¿Cuántos hay?",
     baja: "¿Cuántos se pierden?",
+    pase: "¿Cuántos pasan?",
     minimo: "Avisar cuando haya menos de",
   };
 
@@ -143,28 +153,15 @@ export default function StockActionForm({
         </p>
       )}
       <div className="grid gap-3 sm:flex sm:flex-wrap sm:items-end">
-        {byBox ? (
-          <AmountFields
-            value={amount}
-            onChange={setAmount}
-            quantityLabel={action === "pase" ? "¿Cuántos pasan?" : undefined}
-          />
-        ) : (
-          <label>
-            <span className={labelClass}>{quantityLabel[action]}</span>
-            <input
-              autoFocus
-              required={action !== "minimo"}
-              type="number"
-              inputMode="decimal"
-              min={action === "conteo" ? 0 : 0.001}
-              step="any"
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-              className={inputClass}
-            />
-          </label>
-        )}
+        <AmountFields
+          autoFocus
+          value={amount}
+          onChange={setAmount}
+          quantityLabel={quantityLabel[action]}
+          allowZero={action === "conteo"}
+          optional={action === "minimo"}
+          loose={action === "conteo"}
+        />
         {action === "ingreso" && (
           <label>
             <span className={labelClass}>Vence (opcional)</span>

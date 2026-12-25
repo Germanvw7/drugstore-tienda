@@ -42,15 +42,15 @@ export async function createPurchase(input: {
   storeId: StoreId;
   supplier: string;
   note?: string;
-  lines: { productId: string; quantity: number }[];
+  lines: { productId: string; quantity: number; unitsPerBox?: number }[];
 }): Promise<Purchase> {
   const id = nanoid(10);
   await transaction(async () => {
     const items: PurchaseItem[] = [];
-    for (const { productId, quantity } of input.lines) {
+    for (const { productId, quantity, unitsPerBox } of input.lines) {
       const product = await getProductById(productId);
       if (!product) throw new StockError("Uno de los productos ya no existe.");
-      items.push({ productId, name: product.name, quantity });
+      items.push({ productId, name: product.name, quantity, unitsPerBox });
     }
     const supplier = await learnSupplier(
       input.supplier,
@@ -72,13 +72,20 @@ export async function createPurchase(input: {
   return (await getPurchase(id)) as Purchase;
 }
 
+/** Cuánto llegó de un producto, en unidades. */
+export type Received = {
+  quantity: number;
+  unitsPerBox?: number;
+  expiresOn: string | null;
+};
+
 /**
  * Cierra el encargo con lo que llegó de verdad y lo suma al stock. Si ya
  * estaba cerrado no hace nada, así recibirlo dos veces no suma dos veces.
  */
 export async function receivePurchase(
   id: string,
-  received: Map<string, number>
+  received: Map<string, Received>
 ): Promise<{ purchase: Purchase; uncounted: string[] } | undefined> {
   return transaction(async () => {
     const purchase = await getPurchase(id);
@@ -87,7 +94,7 @@ export async function receivePurchase(
 
     const items = purchase.items.map((i) => ({
       ...i,
-      received: received.get(i.productId) ?? 0,
+      received: received.get(i.productId)?.quantity ?? 0,
     }));
     await db.run(
       `UPDATE purchases SET status = 'recibido', closedAt = ?, itemsJson = ? WHERE id = ?`,
@@ -96,7 +103,11 @@ export async function receivePurchase(
     const uncounted = await receiveStock(
       id,
       purchase.storeId,
-      items.map((i) => ({ productId: i.productId, quantity: i.received }))
+      items.map((i) => ({
+        ...received.get(i.productId),
+        productId: i.productId,
+        quantity: i.received,
+      }))
     );
     return { purchase: (await getPurchase(id)) as Purchase, uncounted };
   });

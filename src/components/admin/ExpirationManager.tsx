@@ -3,23 +3,16 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { StoreId, storeAddress, stores } from "@/data/stores";
-import { businessDay, formatDay } from "@/lib/business-day";
-import { countLabel, formatQty } from "@/lib/quantity";
+import { daysUntil, formatDay, timeLeft } from "@/lib/business-day";
+import { stockLabel } from "@/lib/quantity";
 import { send } from "@/lib/send";
 import { Expiration } from "@/types";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const URGENT_DAYS = 7;
 
 const inputClass =
   "mt-1 w-full rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream focus:border-brand-yellow focus:outline-none";
 const labelClass = "block text-sm font-semibold text-brand-cream/80";
-
-function timeLeft(days: number): string {
-  if (days < 0) return `Venció hace ${countLabel(-days, "día")}`;
-  if (days === 0) return "Vence hoy";
-  return days === 1 ? "Vence mañana" : `Vence en ${days} días`;
-}
 
 export default function ExpirationManager({
   expirations,
@@ -36,7 +29,6 @@ export default function ExpirationManager({
   const [day, setDay] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const today = Date.parse(businessDay());
 
   async function run(action: () => Promise<void>) {
     setSaving(true);
@@ -53,6 +45,53 @@ export default function ExpirationManager({
 
   return (
     <>
+      {expirations.length === 0 ? (
+        <p className="mt-8 text-brand-cream/60">
+          No hay vencimientos anotados.
+        </p>
+      ) : (
+        <ul className="mt-6 divide-y divide-brand-yellow/10 rounded-2xl border border-brand-yellow/15 text-sm">
+          {expirations.map((e) => {
+            const days = daysUntil(e.day);
+            return (
+              <li key={e.id} className="flex items-center gap-4 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-brand-cream">{e.name}</p>
+                  <p
+                    className={
+                      days <= URGENT_DAYS
+                        ? "font-semibold text-brand-red"
+                        : "text-brand-cream/80"
+                    }
+                  >
+                    {timeLeft(days)}, {formatDay(e.day)}
+                  </p>
+                  <p className="text-xs text-brand-cream/60">
+                    {storeAddress(e.storeId)}
+                    {e.quantity !== null &&
+                      ` · llegaron ${stockLabel(e.quantity, e)}`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() =>
+                    run(() => send(`/api/admin/expirations/${e.id}`, "DELETE"))
+                  }
+                  aria-label={`Quitar el vencimiento de ${e.name}`}
+                  className="font-semibold text-brand-yellow hover:underline"
+                >
+                  Listo
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <h2 className="mt-10 font-display text-xl font-bold text-brand-cream">
+        Anotar otro
+      </h2>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -120,50 +159,6 @@ export default function ExpirationManager({
         <p role="alert" className="mt-4 text-sm text-brand-red">
           {error}
         </p>
-      )}
-
-      {expirations.length === 0 ? (
-        <p className="mt-8 text-brand-cream/60">
-          No hay vencimientos anotados.
-        </p>
-      ) : (
-        <ul className="mt-6 divide-y divide-brand-yellow/10 rounded-2xl border border-brand-yellow/15 text-sm">
-          {expirations.map((e) => {
-            const days = Math.round((Date.parse(e.day) - today) / DAY_MS);
-            return (
-              <li key={e.id} className="flex items-center gap-4 px-4 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-brand-cream">{e.name}</p>
-                  <p
-                    className={
-                      days <= URGENT_DAYS
-                        ? "font-semibold text-brand-red"
-                        : "text-brand-cream/80"
-                    }
-                  >
-                    {timeLeft(days)}, {formatDay(e.day)}
-                  </p>
-                  <p className="text-xs text-brand-cream/60">
-                    {storeAddress(e.storeId)}
-                    {e.quantity !== null &&
-                      ` · llegaron ${formatQty(e.quantity)}`}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() =>
-                    run(() => send(`/api/admin/expirations/${e.id}`, "DELETE"))
-                  }
-                  aria-label={`Quitar el vencimiento de ${e.name}`}
-                  className="font-semibold text-brand-yellow hover:underline"
-                >
-                  Listo
-                </button>
-              </li>
-            );
-          })}
-        </ul>
       )}
     </>
   );

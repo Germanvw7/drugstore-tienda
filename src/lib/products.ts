@@ -33,6 +33,7 @@ type ProductRow = {
   alertName: string | null;
   photoVersion: string | null;
   unitsPerBox: number | null;
+  countByBox: number;
   cost: number | null;
   barcodes: string | null;
   createdAt: string;
@@ -96,6 +97,7 @@ function rowToAdminProduct(row: ProductRow): AdminProduct {
     ...rowToProduct(row),
     section: sectionOf(row.category),
     unitsPerBox: row.unitsPerBox ?? undefined,
+    countByBox: Boolean(row.countByBox),
     cost: row.cost ?? undefined,
     barcodes: row.barcodes?.split(",") ?? [],
     alertName: row.alertName ?? undefined,
@@ -270,6 +272,15 @@ export async function updateProduct(
   );
 
   return (await getProductById(id)) as Product;
+}
+
+/** Si su stock se muestra en cajas de tantas unidades, o por unidad (null). */
+export async function setCounting(id: string, unitsPerBox: number | null) {
+  await db.run(
+    `UPDATE products SET countByBox = ?, unitsPerBox = COALESCE(?, unitsPerBox)
+       WHERE id = ?`,
+    [unitsPerBox === null ? 0 : 1, unitsPerBox, id]
+  );
 }
 
 export type PriceChange = {

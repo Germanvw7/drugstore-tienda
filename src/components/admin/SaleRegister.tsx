@@ -13,7 +13,7 @@ import {
   promoLabel,
 } from "@/lib/price";
 import { salePayments } from "@/lib/order-labels";
-import { formatQty, roundQty } from "@/lib/quantity";
+import { roundQty, stockLabel } from "@/lib/quantity";
 import { sectionLabel, sections } from "@/lib/sections";
 import { notifyStockChanged } from "@/lib/stock-events";
 import { matchesSearch } from "@/lib/search";
@@ -88,7 +88,7 @@ function ProductPicker({
                   <span className="text-xs text-brand-cream/60">
                     {p.stock === null
                       ? "Sin contar"
-                      : `Stock: ${formatQty(p.stock)}`}
+                      : `Stock: ${stockLabel(p.stock, p)}`}
                     {p.promo && ` · ${promoLabel(p.promo)}`}
                   </span>
                 </span>
@@ -294,7 +294,8 @@ export default function SaleRegister({
                         )}
                         {l.short && (
                           <p className="mt-1 text-xs text-brand-red">
-                            El sistema marca {formatQty(l.product.stock ?? 0)}.
+                            El sistema marca{" "}
+                            {stockLabel(l.product.stock ?? 0, l.product)}.
                           </p>
                         )}
                       </li>

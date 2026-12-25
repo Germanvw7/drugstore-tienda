@@ -1,7 +1,7 @@
 import { storeAddress, StoreId } from "@/data/stores";
 import { storeInfo } from "@/data/store-info";
 import { formatCurrency } from "@/lib/price";
-import { formatQty } from "@/lib/quantity";
+import { orderedLabel } from "@/lib/quantity";
 import { Purchase, StaffOrder, Withdrawal } from "@/types";
 
 // Los clientes escriben el teléfono como lo dicen: sin característica es local.
@@ -77,7 +77,7 @@ export function missingMessage(order: Contact, names: string[]): string {
 export function purchaseMessage(purchase: Purchase): string {
   return [
     `¡Hola! Te hacemos un encargo de ${storeInfo.name}, para ${storeAddress(purchase.storeId)}:`,
-    ...purchase.items.map((i) => `• ${formatQty(i.quantity)} × ${i.name}`),
+    ...purchase.items.map((i) => `• ${orderedLabel(i)} ${i.name}`),
     purchase.note,
     "¿Nos confirmás? ¡Gracias!",
   ]

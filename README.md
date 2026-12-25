@@ -18,10 +18,12 @@ Abrí http://localhost:3000
 ## Panel de administración
 
 Entrá a **`/admin`** con la contraseña que definas en `ADMIN_PASSWORD` (ver
-sección de configuración más abajo). Es solo para los dueños. Stock, Ventas y
-Encargos se manejan por local, con un selector arriba. Desde ahí podés:
+sección de configuración más abajo). Es solo para los dueños. Control de
+stock y Ventas se manejan por local, con un selector arriba. Desde ahí podés:
 
-- **Stock**: Mercadería y Descartables por separado. En cada producto podés
+- **Control de stock**: todo lo de stock en una pestaña, con Productos,
+  Vencimientos, Encargos, Proveedores y lo que piden y no hay. Los productos se
+  ven por rubro. Cada uno se cuenta por unidad o por caja. En cada producto podés
   contar, cargar un ingreso, poner un mínimo y ver el historial. Un producto
   "sin contar" no es lo mismo que cero: no avisa ni frena ventas. Cuando queda
   menos del mínimo aparece un aviso en todo el panel.
@@ -37,13 +39,15 @@ Encargos se manejan por local, con un selector arriba. Desde ahí podés:
   motivo en el historial.
 - **Pases**: en Stock, "Pasar" manda mercadería al otro local, por unidad o por
   caja. Sale de uno y entra en el otro en el mismo momento.
-- **Encargos**: pedidos a proveedores. Se suman al stock cuando se reciben. En
+- **Encargos** (en Control de stock): pedidos a proveedores, por unidad o por
+  caja. Se suman al stock cuando se reciben, con vencimiento opcional. En
   **Proveedores** va el teléfono y qué trae cada uno; con eso, un botón abre
   WhatsApp con el encargo escrito.
 - **Costos**: se cargan en "Cambiar precios" y solo se ven en el panel. Cada
   venta guarda el costo de ese día, y Reportes muestra la ganancia.
 - **Vencimientos** (en Stock): la fecha se pone al cargar mercadería o a mano.
-  "Hoy" avisa lo que vence en los próximos 15 días.
+  Desde 15 días antes aparece un aviso con el nombre del producto en todo el
+  panel, y uno solo en el celular de los dueños.
 - **Copia de seguridad** (en Hoy): un archivo con productos, stock, ventas,
   pedidos y encargos, sin fotos ni claves, y una planilla de productos. La copia
   se vuelve a cargar con `scripts/restaurar-copia.mjs`.

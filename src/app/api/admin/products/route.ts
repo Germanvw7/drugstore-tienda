@@ -5,7 +5,7 @@ import { BarcodeError, setBarcodes } from "@/lib/barcodes";
 import { transaction } from "@/lib/db";
 import { parseQty } from "@/lib/quantity";
 import { setCount } from "@/lib/stock";
-import { createProduct, listProducts } from "@/lib/products";
+import { createProduct, listProducts, setCounting } from "@/lib/products";
 import { parseProductInput } from "@/lib/validate-product";
 
 export async function GET() {
@@ -33,6 +33,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const { unitsPerBox } = body;
+  if (
+    unitsPerBox !== undefined &&
+    unitsPerBox !== null &&
+    parseQty(unitsPerBox, "positive") === null
+  ) {
+    return NextResponse.json(
+      { error: "Revisá cuántas unidades trae la caja." },
+      { status: 400 }
+    );
+  }
+
   const counts: { storeId: StoreId; quantity: number }[] = [];
   for (const c of Array.isArray(body.initialStock) ? body.initialStock : []) {
     const quantity = parseQty(c?.quantity, "zero");
@@ -49,6 +61,7 @@ export async function POST(req: NextRequest) {
     const product = await transaction(async () => {
       const created = await createProduct(input);
       if (barcodes) await setBarcodes(created.id, barcodes);
+      if (unitsPerBox) await setCounting(created.id, unitsPerBox);
       for (const c of counts) {
         await setCount(created.id, c.storeId, c.quantity, "Cantidad inicial");
       }

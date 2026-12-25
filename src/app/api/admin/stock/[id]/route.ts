@@ -67,7 +67,15 @@ export async function POST(req: NextRequest, { params }: Context) {
       const quantity = parseQty(body.quantity, "zero");
       if (quantity === null)
         return badRequest("Ingresá la cantidad que contaste.");
-      await setCount(id, storeId, quantity, note);
+      // null es por unidad; sin mandarlo, queda como estaba.
+      const { unitsPerBox } = body;
+      if (
+        unitsPerBox !== undefined &&
+        unitsPerBox !== null &&
+        parseQty(unitsPerBox, "positive") === null
+      )
+        return badRequest("Revisá cuántas unidades trae la caja.");
+      await setCount(id, storeId, quantity, note, unitsPerBox);
     } else {
       return badRequest("Movimiento inválido.");
     }

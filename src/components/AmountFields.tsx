@@ -2,28 +2,57 @@
 
 import { formatQty, roundQty } from "@/lib/quantity";
 
+/** Lo que se está escribiendo: por unidad, o por cajas de tantas unidades. */
 export type AmountDraft = {
   byBox: boolean;
   quantity: string;
   count: string;
   units: string;
+  loose: string; // sueltas, además de las cajas
 };
 
-export function emptyAmount(unitsPerBox?: number | null): AmountDraft {
+export function emptyAmount(
+  unitsPerBox?: number | null,
+  byBox = Boolean(unitsPerBox)
+): AmountDraft {
   return {
-    byBox: Boolean(unitsPerBox),
+    byBox: byBox && Boolean(unitsPerBox),
     quantity: "",
     count: "",
     units: unitsPerBox ? String(unitsPerBox) : "",
+    loose: "",
   };
 }
 
-/** Unidades que da lo escrito hasta ahora; null si falta algo. */
+/** Para corregir una cantidad que ya existe; en cajas si da justo. */
+export function draftOf(quantity: number, unitsPerBox?: number): AmountDraft {
+  const count = unitsPerBox ? roundQty(quantity / unitsPerBox) : 0;
+  return {
+    ...emptyAmount(
+      unitsPerBox,
+      roundQty(count * (unitsPerBox ?? 0)) === quantity
+    ),
+    quantity: String(quantity),
+    count: unitsPerBox ? String(count) : "",
+  };
+}
+
+/** Las unidades que da lo escrito, también cero; null si falta algo. */
+export function amountUnits(a: AmountDraft): number | null {
+  if (!a.byBox) return a.quantity === "" ? null : Number(a.quantity);
+  if ((a.count === "" && a.loose === "") || !(Number(a.units) > 0)) return null;
+  return roundQty(Number(a.count) * Number(a.units) + Number(a.loose));
+}
+
+/** Unidades que da lo escrito hasta ahora; null si falta algo o da cero. */
 export function amountTotal(a: AmountDraft): number | null {
-  const total = a.byBox
-    ? roundQty(Number(a.count) * Number(a.units))
-    : Number(a.quantity);
-  return total > 0 ? total : null;
+  const total = amountUnits(a);
+  return total !== null && total > 0 ? total : null;
+}
+
+/** De cuántas unidades son las cajas; nada si se escribió por unidad. */
+export function amountUnitsPerBox(a: AmountDraft): number | undefined {
+  return a.byBox && Number(a.units) > 0 ? Number(a.units) : undefined;
 }
 
 /** Lo que espera la API. */
@@ -42,31 +71,55 @@ export default function AmountFields({
   value,
   onChange,
   quantityLabel = "¿Cuántos entraron?",
+  productName,
+  allowZero = false,
+  optional = false,
+  loose = false,
+  autoFocus = false,
 }: {
   value: AmountDraft;
   onChange: (next: AmountDraft) => void;
   quantityLabel?: string;
+  productName?: string; // para distinguirlos cuando hay varios en la pantalla
+  allowZero?: boolean;
+  optional?: boolean;
+  loose?: boolean; // si se pueden sumar unidades sueltas
+  autoFocus?: boolean;
 }) {
-  const field = (key: "quantity" | "count" | "units", label: string) => (
-    <label className="min-w-0 flex-1">
-      <span className={labelClass}>{label}</span>
-      <input
-        required
-        type="number"
-        inputMode="decimal"
-        min={0.001}
-        step="any"
-        value={value[key]}
-        onChange={(e) => onChange({ ...value, [key]: e.target.value })}
-        className={inputClass}
-      />
-    </label>
-  );
+  const suffix = productName ? ` de ${productName}` : "";
+  const field = (
+    key: "quantity" | "count" | "units" | "loose",
+    label: string,
+    ariaLabel: string
+  ) => {
+    const canBeZero = key === "loose" || (allowZero && key !== "units");
+    return (
+      <label className="min-w-0 flex-1">
+        <span className={labelClass}>{label}</span>
+        <input
+          required={!optional && key !== "loose"}
+          autoFocus={autoFocus && (key === "quantity" || key === "count")}
+          type="number"
+          inputMode="decimal"
+          min={canBeZero ? 0 : 0.001}
+          step="any"
+          value={value[key]}
+          aria-label={productName && ariaLabel + suffix}
+          onChange={(e) => onChange({ ...value, [key]: e.target.value })}
+          className={inputClass}
+        />
+      </label>
+    );
+  };
   const total = amountTotal(value);
 
   return (
     <div>
-      <div className="mb-3 flex gap-2" role="group" aria-label="Cómo cargarlo">
+      <div
+        className="mb-3 flex gap-2"
+        role="group"
+        aria-label={`Cómo contarlo${suffix}`}
+      >
         {[false, true].map((byBox) => (
           <button
             key={String(byBox)}
@@ -84,14 +137,17 @@ export default function AmountFields({
         ))}
       </div>
       {value.byBox ? (
-        <div className="flex gap-3">
-          {field("count", "¿Cuántas cajas?")}
-          {field("units", "Unidades por caja")}
+        <div className="flex items-end gap-3">
+          {field("count", "¿Cuántas cajas?", "Cajas")}
+          {field("units", "Unidades por caja", "Unidades por caja")}
+          {loose && field("loose", "Sueltas", "Sueltas")}
         </div>
       ) : (
-        <div className="flex">{field("quantity", quantityLabel)}</div>
+        <div className="flex">
+          {field("quantity", quantityLabel, "Cantidad")}
+        </div>
       )}
-      {value.byBox && total !== null && (
+      {value.byBox && total !== null && Number(value.units) !== 1 && (
         <p className="mt-2 text-sm text-brand-cream/80">
           Son <strong>{formatQty(total)} unidades</strong> en total.
         </p>

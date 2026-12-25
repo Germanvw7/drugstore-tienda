@@ -1,4 +1,4 @@
-import Link from "next/link";
+import StockTabs from "@/components/admin/StockTabs";
 import SupplierManager from "@/components/admin/SupplierManager";
 import { listAdminProducts } from "@/lib/products";
 import { listSuppliers } from "@/lib/suppliers";
@@ -13,16 +13,11 @@ export default async function AdminProveedoresPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10">
-      <Link
-        href="/admin/encargos"
-        className="text-sm text-brand-cream/60 hover:text-brand-cream"
-      >
-        ← Volver a encargos
-      </Link>
-      <h1 className="mt-2 font-display text-3xl font-extrabold text-brand-cream">
+      <h1 className="font-display text-3xl font-extrabold text-brand-cream">
         Proveedores
       </h1>
-      <p className="mt-1 text-sm text-brand-cream/60">
+      <StockTabs />
+      <p className="mt-4 text-sm text-brand-cream/60">
         Lo que le encargás a cada uno se va anotando solo.
       </p>
       <SupplierManager

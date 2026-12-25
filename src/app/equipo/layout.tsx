@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { after } from "next/server";
+import { notifyExpirations } from "@/lib/push";
 import { releaseUnpaidOrders } from "@/lib/payments";
 import { storeAddress } from "@/data/stores";
 import { currentStaff } from "@/lib/staff";
@@ -21,7 +22,10 @@ export default async function StaffLayout({
   children: ReactNode;
 }) {
   const staff = await currentStaff();
-  if (staff) after(releaseUnpaidOrders);
+  if (staff) {
+    after(releaseUnpaidOrders);
+    after(notifyExpirations);
+  }
   return (
     <div className="flex min-h-screen flex-col">
       {staff && (

@@ -68,6 +68,20 @@ export function formatShortDay(day: string): string {
   return `${weekday} ${Number(day.slice(8))}/${Number(day.slice(5, 7))}`;
 }
 
+/** Con cuántos días de anticipación se avisa un vencimiento. */
+export const SOON_DAYS = 15;
+
+export function daysUntil(day: string): number {
+  return Math.round((Date.parse(day) - Date.parse(businessDay())) / DAY_MS);
+}
+
+/** Para un vencimiento, según los días que faltan: "Vence en 9 días". */
+export function timeLeft(days: number): string {
+  if (days < 0) return `Venció hace ${-days} ${days === -1 ? "día" : "días"}`;
+  if (days === 0) return "Vence hoy";
+  return days === 1 ? "Vence mañana" : `Vence en ${days} días`;
+}
+
 /** "miércoles 23 de diciembre" */
 export function formatDay(day: string): string {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString("es-AR", {

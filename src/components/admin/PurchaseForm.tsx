@@ -3,7 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { StoreId } from "@/data/stores";
-import { formatQty } from "@/lib/quantity";
+import AmountFields, {
+  AmountDraft,
+  amountTotal,
+  amountUnitsPerBox,
+  emptyAmount,
+} from "@/components/AmountFields";
+import { stockLabel } from "@/lib/quantity";
 import { matchesSearch } from "@/lib/search";
 import { StoreProduct, Supplier } from "@/types";
 
@@ -11,7 +17,7 @@ const inputClass =
   "w-full rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none";
 const labelClass = "mb-1 block text-sm font-semibold text-brand-cream/80";
 
-type Line = { product: StoreProduct; quantity: string };
+type Line = { product: StoreProduct; amount: AmountDraft };
 
 export default function PurchaseForm({
   products,
@@ -54,7 +60,10 @@ export default function PurchaseForm({
   function add(toAdd: StoreProduct[]) {
     setLines((current) => [
       ...current,
-      ...toAdd.map((product) => ({ product, quantity: "" })),
+      ...toAdd.map((product) => ({
+        product,
+        amount: emptyAmount(product.unitsPerBox),
+      })),
     ]);
     setSearch("");
   }
@@ -73,7 +82,8 @@ export default function PurchaseForm({
           note,
           items: lines.map((l) => ({
             productId: l.product.id,
-            quantity: Number(l.quantity),
+            quantity: amountTotal(l.amount),
+            unitsPerBox: amountUnitsPerBox(l.amount),
           })),
         }),
       });
@@ -203,54 +213,45 @@ export default function PurchaseForm({
       {lines.length > 0 && (
         <ul className="mt-4 divide-y divide-brand-yellow/10">
           {lines.map((l) => (
-            <li
-              key={l.product.id}
-              className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3"
-            >
-              <span className="min-w-0 flex-1 basis-56">
-                <span className="block font-semibold text-brand-cream">
-                  {l.product.name}
+            <li key={l.product.id} className="py-3">
+              <div className="mb-3 flex items-start justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="block font-semibold text-brand-cream">
+                    {l.product.name}
+                  </span>
+                  <span className="text-xs text-brand-cream/60">
+                    {l.product.stock === null
+                      ? "Sin contar"
+                      : `Hay ${stockLabel(l.product.stock, l.product)}`}
+                    {l.product.minStock !== null &&
+                      ` · mínimo ${stockLabel(l.product.minStock, l.product)}`}
+                  </span>
                 </span>
-                <span className="text-xs text-brand-cream/60">
-                  {l.product.stock === null
-                    ? "Sin contar"
-                    : `Hay ${formatQty(l.product.stock)}`}
-                  {l.product.minStock !== null &&
-                    ` · mínimo ${formatQty(l.product.minStock)}`}
-                </span>
-              </span>
-              <input
-                required
-                type="number"
-                inputMode="decimal"
-                min={0.001}
-                step="any"
-                value={l.quantity}
-                onChange={(e) =>
+                <button
+                  type="button"
+                  aria-label={`Quitar ${l.product.name}`}
+                  onClick={() =>
+                    setLines((current) =>
+                      current.filter((x) => x.product.id !== l.product.id)
+                    )
+                  }
+                  className="px-1 text-brand-red"
+                >
+                  ✕
+                </button>
+              </div>
+              <AmountFields
+                value={l.amount}
+                onChange={(amount) =>
                   setLines((current) =>
                     current.map((x) =>
-                      x.product.id === l.product.id
-                        ? { ...x, quantity: e.target.value }
-                        : x
+                      x.product.id === l.product.id ? { ...x, amount } : x
                     )
                   )
                 }
-                placeholder="Cantidad"
-                aria-label={`Cantidad de ${l.product.name}`}
-                className="w-28 rounded-lg border border-brand-yellow/20 bg-brand-black px-3 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-yellow focus:outline-none"
+                quantityLabel="¿Cuántos?"
+                productName={l.product.name}
               />
-              <button
-                type="button"
-                aria-label={`Quitar ${l.product.name}`}
-                onClick={() =>
-                  setLines((current) =>
-                    current.filter((x) => x.product.id !== l.product.id)
-                  )
-                }
-                className="px-1 text-brand-red"
-              >
-                ✕
-              </button>
             </li>
           ))}
         </ul>

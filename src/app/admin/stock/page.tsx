@@ -1,36 +1,57 @@
 import Link from "next/link";
-import StorePicker from "@/components/admin/StorePicker";
 import StockTable from "@/components/admin/StockTable";
+import StockTabs from "@/components/admin/StockTabs";
+import StorePicker from "@/components/admin/StorePicker";
+import { categories } from "@/data/categories";
 import { stores } from "@/data/stores";
 import { currentAdminStore } from "@/lib/admin-store";
+import { listExpirations, soonLimit } from "@/lib/expirations";
 import { listStoreProducts } from "@/lib/products";
-import { listWaitedProducts } from "@/lib/stock-requests";
-import { sectionLabel, sections } from "@/lib/sections";
-import { StockSection } from "@/types";
+import { countLabel } from "@/lib/quantity";
+import { isLow } from "@/lib/sections";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminStockPage({
   searchParams,
 }: {
-  searchParams: Promise<{ seccion?: string }>;
+  searchParams: Promise<{ rubro?: string }>;
 }) {
-  const { seccion } = await searchParams;
-  const section: StockSection =
-    seccion === "descartables" ? "descartables" : "mercaderia";
+  const { rubro } = await searchParams;
+  const category = categories.find((c) => c.slug === rubro);
   const storeId = await currentAdminStore();
-  const products = await listStoreProducts(storeId);
-  const waited = await listWaitedProducts();
   const otherStore = stores.find((s) => s.id !== storeId)!;
+  const [products, otherProducts, expirations] = await Promise.all([
+    listStoreProducts(storeId),
+    listStoreProducts(otherStore.id),
+    listExpirations(),
+  ]);
   const otherStock = Object.fromEntries(
-    (await listStoreProducts(otherStore.id)).map((p) => [p.id, p.stock])
+    otherProducts.map((p) => [p.id, p.stock])
   );
+  // Vienen de la más próxima a la más lejana: queda la primera de cada uno.
+  const expiresOn: Record<string, string> = {};
+  for (const e of expirations) {
+    if (e.storeId === storeId) expiresOn[e.productId] ??= e.day;
+  }
+
+  const limit = soonLimit();
+  const summary = categories.flatMap((c) => {
+    const inCategory = products.filter((p) => p.category === c.slug);
+    if (inCategory.length === 0) return [];
+    return {
+      ...c,
+      count: inCategory.length,
+      low: inCategory.filter(isLow).length,
+      expiring: inCategory.filter((p) => expiresOn[p.id] <= limit).length,
+    };
+  });
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-extrabold text-brand-cream">
-          Stock
+          Control de stock
         </h1>
         <Link
           href="/admin/productos/nuevo"
@@ -39,57 +60,71 @@ export default async function AdminStockPage({
           + Nuevo producto
         </Link>
       </div>
-      <p className="mt-1 text-brand-cream/60">
-        Estas cantidades se ven solo en el panel. En la tienda aparece
-        únicamente “Sin stock” cuando un producto se agota.
-      </p>
-
-      <Link
-        href="/admin/stock/avisos"
-        className="mt-2 inline-block text-sm font-semibold text-brand-yellow hover:underline"
-      >
-        Lo que piden y no hay ({waited.length}) →
-      </Link>
-      <br />
-      <Link
-        href="/admin/stock/vencimientos"
-        className="mt-2 inline-block text-sm font-semibold text-brand-yellow hover:underline"
-      >
-        Vencimientos →
-      </Link>
-
+      <StockTabs />
       <StorePicker current={storeId} />
 
-      <nav
-        className="mt-5 flex flex-wrap gap-2"
-        aria-label="Secciones de stock"
-      >
-        {sections.map((s) => {
-          const inSection = products.filter((p) => p.section === s);
-          return (
-            <Link
-              key={s}
-              href={`/admin/stock?seccion=${s}`}
-              aria-current={s === section ? "page" : undefined}
-              className={`rounded-full px-5 py-2.5 font-display font-bold ${
-                s === section
-                  ? "bg-brand-yellow text-brand-ink"
-                  : "bg-brand-black-soft text-brand-cream/80 hover:text-brand-cream"
-              }`}
-            >
-              {sectionLabel[s]} ({inSection.length})
-            </Link>
-          );
-        })}
-      </nav>
+      {category ? (
+        <>
+          <Link
+            href="/admin/stock"
+            className="mt-6 inline-block text-sm font-semibold text-brand-yellow hover:underline"
+          >
+            ← Todos los rubros
+          </Link>
+          <h2 className="mt-1 font-display text-2xl font-extrabold text-brand-cream">
+            {category.emoji} {category.name}
+          </h2>
+        </>
+      ) : (
+        <>
+          <nav
+            aria-label="Rubros"
+            className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4"
+          >
+            {summary.map((c) => (
+              <Link
+                key={c.slug}
+                href={`/admin/stock?rubro=${c.slug}`}
+                className="rounded-2xl border border-brand-yellow/20 bg-brand-black-soft p-3 text-sm hover:border-brand-yellow"
+              >
+                <span className="block font-display text-base font-bold text-brand-cream">
+                  {c.emoji} {c.name}
+                </span>
+                <span className="text-brand-cream/60">
+                  {countLabel(c.count, "producto")}
+                </span>
+                {c.low > 0 && (
+                  <span className="block font-semibold text-brand-red">
+                    {c.low} para reponer
+                  </span>
+                )}
+                {c.expiring > 0 && (
+                  <span className="block font-semibold text-brand-yellow">
+                    {c.expiring} por vencer
+                  </span>
+                )}
+              </Link>
+            ))}
+          </nav>
+          <h2 className="mt-8 font-display text-2xl font-extrabold text-brand-cream">
+            Todos los productos
+          </h2>
+        </>
+      )}
 
       <StockTable
-        key={`${storeId}-${section}`}
+        key={`${storeId}-${category?.slug}`}
         storeId={storeId}
         otherStore={otherStore}
         otherStock={otherStock}
-        products={products.filter((p) => p.section === section)}
+        products={products}
+        category={category?.slug}
+        expiresOn={expiresOn}
       />
+      <p className="mt-4 text-sm text-brand-cream/60">
+        Estas cantidades se ven solo en el panel. En la tienda aparece
+        únicamente “Sin stock” cuando un producto se agota.
+      </p>
     </div>
   );
 }

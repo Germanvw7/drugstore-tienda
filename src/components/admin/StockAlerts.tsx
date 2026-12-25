@@ -4,16 +4,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { storeAddress } from "@/data/stores";
-import { formatQty } from "@/lib/quantity";
 import { onStockChanged } from "@/lib/stock-events";
-import { StockAlert } from "@/types";
+import { ExpirationAlert, StockAlert } from "@/types";
 
 const REFRESH_MS = 30_000;
 const VISIBLE = 3;
 
-function remaining(stock: number): string {
+function remaining({ stock, left }: StockAlert): string {
   if (stock <= 0) return "No queda ninguno";
-  return `${stock === 1 ? "Queda" : "Quedan"} ${formatQty(stock)}`;
+  return `${/^1(?! caja y|[\d.,])/.test(left) ? "Queda" : "Quedan"} ${left}`;
 }
 
 /** Aviso de stock bajo, en todas las pantallas del panel. */
@@ -21,6 +20,7 @@ export default function StockAlerts() {
   const pathname = usePathname();
   const isLogin = pathname === "/admin/login";
   const [alerts, setAlerts] = useState<StockAlert[]>([]);
+  const [expirations, setExpirations] = useState<ExpirationAlert[]>([]);
   const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
@@ -32,7 +32,9 @@ export default function StockAlerts() {
         const res = await fetch("/api/admin/alerts", { cache: "no-store" });
         if (!res.ok) return;
         const data = await res.json();
-        if (!cancelled) setAlerts(data.alerts);
+        if (cancelled) return;
+        setAlerts(data.alerts);
+        setExpirations(data.expirations);
       } catch {
         // Sin conexión: quedan los últimos avisos y se reintenta solo.
       }
@@ -49,10 +51,15 @@ export default function StockAlerts() {
     };
   }, [isLogin, pathname]);
 
-  if (isLogin || alerts.length === 0) return null;
+  const total = alerts.length + expirations.length;
+  if (isLogin || total === 0) return null;
 
-  const shown = expanded ? alerts : alerts.slice(0, VISIBLE);
-  const hidden = alerts.length - shown.length;
+  // Lo que vence va primero: no se arregla con un encargo.
+  const expiring = expanded ? expirations : expirations.slice(0, VISIBLE);
+  const shown = expanded
+    ? alerts
+    : alerts.slice(0, Math.max(0, VISIBLE - expiring.length));
+  const hidden = total - expiring.length - shown.length;
 
   return (
     <div
@@ -62,6 +69,22 @@ export default function StockAlerts() {
     >
       <div className="mx-auto max-w-6xl px-4 py-3">
         <ul className="flex flex-col gap-1.5">
+          {expiring.map((e) => (
+            <li
+              key={e.id}
+              className="flex flex-wrap items-baseline gap-x-3 text-sm"
+            >
+              <Link
+                href="/admin/stock/vencimientos"
+                className="font-bold text-brand-cream hover:underline"
+              >
+                📅 {e.message}
+              </Link>
+              <span className="text-brand-cream/70">
+                {storeAddress(e.storeId)}
+              </span>
+            </li>
+          ))}
           {shown.map((a) => (
             <li
               key={`${a.storeId}-${a.productId}`}
@@ -74,12 +97,12 @@ export default function StockAlerts() {
                 ⚠️ {a.message}
               </Link>
               <span className="text-brand-cream/70">
-                {remaining(a.stock)} en {storeAddress(a.storeId)}
+                {remaining(a)} en {storeAddress(a.storeId)}
               </span>
             </li>
           ))}
         </ul>
-        {(hidden > 0 || expanded) && alerts.length > VISIBLE && (
+        {(hidden > 0 || expanded) && total > VISIBLE && (
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}

@@ -9,16 +9,14 @@ import StockActionForm, {
 import ScanButton from "@/components/ScanButton";
 import { categories } from "@/data/categories";
 import { StoreId } from "@/data/stores";
-import { formatQty } from "@/lib/quantity";
+import { stockLabel } from "@/lib/quantity";
+import { daysUntil, formatShortDay, SOON_DAYS } from "@/lib/business-day";
+import { isLow } from "@/lib/sections";
 import { matchesSearch } from "@/lib/search";
 import { send } from "@/lib/send";
 import { StoreProduct } from "@/types";
 
 type Filter = "todos" | "sin_contar" | "bajos";
-
-function isLow(p: StoreProduct): boolean {
-  return p.stock !== null && p.minStock !== null && p.stock < p.minStock;
-}
 
 function StockBadge({ product }: { product: StoreProduct }) {
   if (product.stock === null) {
@@ -36,7 +34,12 @@ function StockBadge({ product }: { product: StoreProduct }) {
           : "text-brand-cream"
       }`}
     >
-      {formatQty(product.stock)}
+      <span>{stockLabel(product.stock, product)}</span>
+      {!product.countByBox && product.unit === "unidad" && (
+        <span className="ml-1 text-xs font-semibold">
+          {product.stock === 1 ? "unidad" : "unidades"}
+        </span>
+      )}
       {product.stock < 0 && (
         <span className="ml-2 text-xs font-semibold">Hay que recontar</span>
       )}
@@ -49,11 +52,15 @@ export default function StockTable({
   storeId,
   otherStore,
   otherStock,
+  category,
+  expiresOn,
 }: {
   products: StoreProduct[];
   storeId: StoreId;
   otherStore: { id: StoreId; address: string };
   otherStock: Record<string, number | null>;
+  category?: string; // sin rubro, se ven todos
+  expiresOn: Record<string, string>; // el vencimiento más próximo de cada uno
 }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
@@ -66,9 +73,13 @@ export default function StockTable({
     null
   );
 
-  const uncounted = products.filter((p) => p.stock === null).length;
-  const low = products.filter(isLow).length;
-  const visible = products.filter(
+  const inCategory = products.filter(
+    (p) => !category || p.category === category
+  );
+  const uncounted = inCategory.filter((p) => p.stock === null).length;
+  const low = inCategory.filter(isLow).length;
+  // Lo que se escanea puede ser de otro rubro.
+  const visible = (scanned || newCode ? products : inCategory).filter(
     (p) =>
       (scanned ? p.id === scanned : matchesSearch(p.name, search)) &&
       (filter === "todos" ||
@@ -193,7 +204,7 @@ export default function StockTable({
       ) : (
         <ul className="mt-4 divide-y divide-brand-yellow/10 rounded-2xl border border-brand-yellow/15">
           {visible.map((p) => {
-            const category = categories.find((c) => c.slug === p.category);
+            const rubro = categories.find((c) => c.slug === p.category);
             const actions: { value: StockAction; label: string }[] = [
               { value: "conteo", label: "Contar" },
               { value: "ingreso", label: "Ingreso" },
@@ -207,11 +218,23 @@ export default function StockTable({
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold text-brand-cream">{p.name}</p>
                     <p className="text-xs text-brand-cream/60">
-                      {category?.name ?? p.category} · {p.unit}
+                      {rubro?.name ?? p.category} · {p.unit}
                       {p.retailPrice <= 0
                         ? " · falta el precio"
                         : !p.active && " · oculto en la tienda"}
                     </p>
+                    {expiresOn[p.id] && (
+                      <p
+                        className={`text-xs font-semibold ${
+                          daysUntil(expiresOn[p.id]) <= SOON_DAYS
+                            ? "text-brand-red"
+                            : "text-brand-cream/70"
+                        }`}
+                      >
+                        {daysUntil(expiresOn[p.id]) < 0 ? "Venció" : "Vence"}{" "}
+                        {formatShortDay(expiresOn[p.id])}
+                      </p>
+                    )}
                   </div>
                   <div className="flex items-center gap-6 md:w-72">
                     <div className="w-36">
@@ -220,7 +243,7 @@ export default function StockTable({
                     <p className="text-sm text-brand-cream/60">
                       {p.minStock === null
                         ? "Sin mínimo"
-                        : `Mínimo ${formatQty(p.minStock)}`}
+                        : `Mínimo ${stockLabel(p.minStock, p)}`}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">

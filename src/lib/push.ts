@@ -1,6 +1,7 @@
 import { generateVAPIDKeys, sendNotification } from "web-push";
 import { StoreId, storeAddress } from "@/data/stores";
 import { formatWanted } from "@/lib/business-day";
+import { listExpirationAlerts, soonLimit } from "@/lib/expirations";
 import { db, transaction } from "@/lib/db";
 import { deliveryLabel } from "@/lib/order-labels";
 import { getOrder } from "@/lib/orders";
@@ -262,6 +263,49 @@ export async function notifyLowStock() {
           url: "/admin/stock",
         }
   );
+}
+
+const EXPIRATIONS_EVERY_MS = 10 * 60 * 1000;
+let lastExpirationCheck = 0;
+
+/**
+ * Avisa una vez de cada vencimiento que se acerca. No hay un reloj aparte: se
+ * revisa cuando alguien usa la tienda o el panel.
+ */
+export async function notifyExpirations() {
+  if (Date.now() - lastExpirationCheck < EXPIRATIONS_EVERY_MS) return;
+  lastExpirationCheck = Date.now();
+  const targets = await ownerTargets();
+  if (targets.length === 0) return;
+  const alerts = await transaction(async () => {
+    const pending = await db.all<{ id: string }>(
+      `SELECT id FROM expirations WHERE alertedAt IS NULL AND day <= ?`,
+      [soonLimit()]
+    );
+    if (pending.length === 0) return [];
+    await db.run(
+      `UPDATE expirations SET alertedAt = ? WHERE alertedAt IS NULL AND day <= ?`,
+      [new Date().toISOString(), soonLimit()]
+    );
+    const ids = new Set(pending.map((p) => p.id));
+    return (await listExpirationAlerts()).filter((a) => ids.has(a.id));
+  });
+  if (alerts.length === 0) return;
+  const [first] = alerts;
+  await sendAll(targets, {
+    title:
+      alerts.length === 1
+        ? first.message
+        : `${alerts.length} productos por vencer`,
+    body:
+      alerts.length === 1
+        ? storeAddress(first.storeId)
+        : alerts
+            .slice(0, 3)
+            .map((a) => a.message)
+            .join(". "),
+    url: "/admin/stock/vencimientos",
+  });
 }
 
 export async function notifyWithdrawal(name: string) {

@@ -10,6 +10,7 @@ import { getDeliverySettings } from "@/lib/delivery";
 import { getSchedules } from "@/lib/store-hours";
 import CartSync from "@/components/CartSync";
 import { releaseUnpaidOrders } from "@/lib/payments";
+import { notifyExpirations } from "@/lib/push";
 import { getPopular } from "@/lib/popular";
 import { listActiveProducts } from "@/lib/products";
 
@@ -23,6 +24,7 @@ export default async function StoreLayout({
   children: ReactNode;
 }) {
   after(releaseUnpaidOrders);
+  after(notifyExpirations);
   const [products, { companions }, schedules, delivery] = await Promise.all([
     listActiveProducts(),
     getPopular(),
