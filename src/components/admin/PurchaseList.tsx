@@ -14,15 +14,20 @@ import { formatQty, orderedLabel } from "@/lib/quantity";
 import { notifyStockChanged } from "@/lib/stock-events";
 import { purchaseMessage, whatsappLink } from "@/lib/whatsapp";
 import WhatsAppLink from "@/components/WhatsAppLink";
-import { Purchase, Supplier } from "@/types";
+import { Purchase, StockSection, Supplier } from "@/types";
+
+/** `others`: cuántos productos trae de otras partes del stock. */
+type ShownPurchase = Purchase & { others?: number };
 
 function PendingPurchase({
   purchase,
   phone,
+  only,
   onReceived,
 }: {
-  purchase: Purchase;
+  purchase: ShownPurchase;
   phone?: string; // del proveedor
+  only?: StockSection;
   onReceived: (uncounted: string[]) => void;
 }) {
   const router = useRouter();
@@ -140,7 +145,19 @@ function PendingPurchase({
             {error}
           </p>
         )}
-        {mode === "idle" && (
+        {purchase.others ? (
+          // Se recibe entero: si no, lo demás quedaría sin sumar.
+          <p className="mt-3 text-sm text-brand-cream/70">
+            Este encargo trae también otros productos.{" "}
+            <Link
+              href="/admin/encargos"
+              className="font-semibold text-brand-yellow hover:underline"
+            >
+              Verlo completo para recibirlo →
+            </Link>
+          </p>
+        ) : null}
+        {mode === "idle" && !purchase.others && (
           <div className="mt-3 text-sm">
             {whatsapp ? (
               <WhatsAppLink href={whatsapp}>
@@ -148,7 +165,11 @@ function PendingPurchase({
               </WhatsAppLink>
             ) : (
               <Link
-                href="/admin/encargos/proveedores"
+                href={
+                  only
+                    ? "/admin/descartables/proveedores"
+                    : "/admin/encargos/proveedores"
+                }
                 className="font-semibold text-brand-yellow hover:underline"
               >
                 Cargar su teléfono para mandarlo por WhatsApp →
@@ -157,7 +178,7 @@ function PendingPurchase({
           </div>
         )}
         <div className="mt-3 flex flex-wrap items-center gap-4">
-          {mode === "idle" && (
+          {mode === "idle" && !purchase.others && (
             <>
               <button
                 key="receive"
@@ -223,9 +244,11 @@ function PendingPurchase({
 export default function PurchaseList({
   purchases,
   suppliers,
+  only,
 }: {
-  purchases: Purchase[];
+  purchases: ShownPurchase[];
   suppliers: Supplier[];
+  only?: StockSection;
 }) {
   const [uncounted, setUncounted] = useState<string[]>([]);
   const pending = purchases.filter((p) => p.status === "pendiente");
@@ -257,6 +280,7 @@ export default function PurchaseList({
               <PendingPurchase
                 key={p.id}
                 purchase={p}
+                only={only}
                 phone={
                   suppliers.find(
                     (s) => s.name.toLowerCase() === p.supplier.toLowerCase()

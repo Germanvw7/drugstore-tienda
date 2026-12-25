@@ -9,13 +9,19 @@ import { shrinkPhoto, uploadPhoto } from "@/lib/upload-photo";
 import ScanButton from "@/components/ScanButton";
 import { AdminProduct } from "@/types";
 
-export default function ProductForm({ product }: { product?: AdminProduct }) {
+export default function ProductForm({
+  product,
+  defaultCategory = categories[0].slug,
+}: {
+  product?: AdminProduct;
+  defaultCategory?: string;
+}) {
   const router = useRouter();
   const isEdit = Boolean(product);
 
   const [name, setName] = useState(product?.name ?? "");
   const [category, setCategory] = useState(
-    product?.category ?? categories[0].slug
+    product?.category ?? defaultCategory
   );
   const [description, setDescription] = useState(product?.description ?? "");
   const [unit, setUnit] = useState(product?.unit ?? "unidad");

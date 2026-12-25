@@ -27,6 +27,7 @@ export default function AdminNav() {
   const links = [
     { href: "/admin", label: "Hoy" },
     { href: "/admin/stock", label: "Control de stock" },
+    { href: "/admin/descartables", label: "Descartables" },
     { href: "/admin/ventas", label: "Ventas" },
     { href: "/admin/productos", label: "Productos" },
     { href: "/admin/ofertas", label: "Ofertas" },

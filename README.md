@@ -27,6 +27,9 @@ stock y Ventas se manejan por local, con un selector arriba. Desde ahí podés:
   contar, cargar un ingreso, poner un mínimo y ver el historial. Un producto
   "sin contar" no es lo mismo que cero: no avisa ni frena ventas. Cuando queda
   menos del mínimo aparece un aviso en todo el panel.
+- **Descartables**: lo mismo que Control de stock, pero solo con bolsas, cajas de
+  pizza y demás descartables. Un encargo que mezcla rubros se recibe desde
+  Control de stock.
 - **Ventas**: ventas del mostrador, con precio mayorista automático y totales
   del día por sección. Anular una venta devuelve el stock. La jornada arranca a
   la hora de `dayStartsAtHour` en `src/data/store-info.ts`.

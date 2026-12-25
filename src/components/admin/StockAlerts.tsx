@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { storeAddress } from "@/data/stores";
 import { onStockChanged } from "@/lib/stock-events";
-import { ExpirationAlert, StockAlert } from "@/types";
+import { ExpirationAlert, StockAlert, StockSection } from "@/types";
 
 const REFRESH_MS = 30_000;
 const VISIBLE = 3;
@@ -19,8 +19,8 @@ function remaining({ stock, left }: StockAlert): string {
 export default function StockAlerts() {
   const pathname = usePathname();
   const isLogin = pathname === "/admin/login";
-  const [alerts, setAlerts] = useState<StockAlert[]>([]);
-  const [expirations, setExpirations] = useState<ExpirationAlert[]>([]);
+  const [allAlerts, setAlerts] = useState<StockAlert[]>([]);
+  const [allExpirations, setExpirations] = useState<ExpirationAlert[]>([]);
   const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
@@ -51,6 +51,13 @@ export default function StockAlerts() {
     };
   }, [isLogin, pathname]);
 
+  // En la parte de descartables no aparece nada de los otros rubros.
+  const inDescartables = pathname.startsWith("/admin/descartables");
+  const isShown = (a: { section: StockSection }) =>
+    !inDescartables || a.section === "descartables";
+  const alerts = allAlerts.filter(isShown);
+  const expirations = allExpirations.filter(isShown);
+
   const total = alerts.length + expirations.length;
   if (isLogin || total === 0) return null;
 
@@ -75,7 +82,7 @@ export default function StockAlerts() {
               className="flex flex-wrap items-baseline gap-x-3 text-sm"
             >
               <Link
-                href="/admin/stock/vencimientos"
+                href={`${inDescartables ? "/admin/descartables" : "/admin/stock"}/vencimientos`}
                 className="font-bold text-brand-cream hover:underline"
               >
                 📅 {e.message}

@@ -285,6 +285,7 @@ export type Supplier = SupplierInput & { id: string };
 export type Expiration = {
   id: string;
   productId: string;
+  section: StockSection;
   name: string;
   storeId: StoreId;
   day: string;
@@ -296,6 +297,7 @@ export type Expiration = {
 /** Algo que está por vencer o ya venció, para los avisos. */
 export type ExpirationAlert = {
   id: string;
+  section: StockSection;
   storeId: StoreId;
   message: string;
 };
@@ -368,6 +370,7 @@ export type StockRequest = {
 /** Un producto que esperan, con dónde ya hay. */
 export type WaitedProduct = {
   productId: string;
+  section: StockSection;
   name: string;
   slug: string;
   requests: (StockRequest & { available: boolean })[];

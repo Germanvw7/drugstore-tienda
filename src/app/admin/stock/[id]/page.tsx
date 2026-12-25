@@ -42,7 +42,10 @@ export default async function StockHistoryPage({
         href={`/admin/stock?rubro=${product.category}`}
         className="text-sm text-brand-cream/60 hover:text-brand-cream"
       >
-        ← Volver a control de stock
+        ← Volver a{" "}
+        {product.section === "descartables"
+          ? "descartables"
+          : "control de stock"}
       </Link>
       <h1 className="mt-2 font-display text-2xl font-extrabold text-brand-cream">
         {product.name}

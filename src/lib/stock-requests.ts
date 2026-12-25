@@ -1,6 +1,7 @@
 import { nanoid } from "nanoid";
 import { StoreId } from "@/data/stores";
 import { db, transaction } from "@/lib/db";
+import { sectionOf } from "@/lib/sections";
 import { StockRequest, WaitedProduct } from "@/types";
 
 const KEEP_MS = 90 * 24 * 60 * 60 * 1000;
@@ -37,11 +38,12 @@ export async function listWaitedProducts(): Promise<WaitedProduct[]> {
     Omit<StockRequest, "storeId"> & {
       storeId: StoreId | null;
       name: string;
+      category: string;
       slug: string;
       available: number;
     }
   >(
-    `SELECT r.*, p.name, p.slug, p.active = 1 AND EXISTS (
+    `SELECT r.*, p.name, p.category, p.slug, p.active = 1 AND EXISTS (
          SELECT 1 FROM product_stock s WHERE s.productId = r.productId
            AND s.stock > 0 AND (r.storeId IS NULL OR s.storeId = r.storeId)
        ) AS available
@@ -49,9 +51,10 @@ export async function listWaitedProducts(): Promise<WaitedProduct[]> {
        ORDER BY r.createdAt`
   );
   const products = new Map<string, WaitedProduct>();
-  for (const { name, slug, available, storeId, ...request } of rows) {
+  for (const { name, category, slug, available, storeId, ...request } of rows) {
     const product = products.get(request.productId) ?? {
       productId: request.productId,
+      section: sectionOf(category),
       name,
       slug,
       requests: [],

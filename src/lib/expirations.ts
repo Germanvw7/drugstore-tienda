@@ -9,6 +9,7 @@ import {
   timeLeft,
 } from "@/lib/business-day";
 import { db } from "@/lib/db";
+import { sectionOf } from "@/lib/sections";
 import { Expiration, ExpirationAlert } from "@/types";
 
 /** Lo que vence hasta este día se avisa en la pantalla "Hoy". */
@@ -38,9 +39,12 @@ export async function addExpiration(
 /** Primero lo que vence antes. Lo que ya no tiene stock no se muestra. */
 export async function listExpirations(): Promise<Expiration[]> {
   const rows = await db.all<
-    Omit<Expiration, "countByBox"> & { countByBox: number }
+    Omit<Expiration, "countByBox" | "section"> & {
+      countByBox: number;
+      category: string;
+    }
   >(
-    `SELECT e.id, e.productId, e.storeId, e.day, e.quantity, p.name,
+    `SELECT e.id, e.productId, e.storeId, e.day, e.quantity, p.name, p.category,
          p.countByBox, p.unitsPerBox FROM expirations e
        JOIN products p ON p.id = e.productId
        LEFT JOIN product_stock s
@@ -48,7 +52,11 @@ export async function listExpirations(): Promise<Expiration[]> {
        WHERE s.stock IS NULL OR s.stock > 0
        ORDER BY e.day, p.name COLLATE NOCASE`
   );
-  return rows.map((r) => ({ ...r, countByBox: Boolean(r.countByBox) }));
+  return rows.map(({ category, ...r }) => ({
+    ...r,
+    section: sectionOf(category),
+    countByBox: Boolean(r.countByBox),
+  }));
 }
 
 /** Lo vencido y lo que vence pronto, con el texto del aviso. */
@@ -58,6 +66,7 @@ export async function listExpirationAlerts(): Promise<ExpirationAlert[]> {
     .filter((e) => e.day <= limit)
     .map((e) => ({
       id: e.id,
+      section: e.section,
       storeId: e.storeId,
       message: `${e.name}: ${timeLeft(daysUntil(e.day)).toLowerCase()}`,
     }));

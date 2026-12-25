@@ -36,6 +36,9 @@ function SupplierForm({
     search.trim() ? matchesSearch(p.name, search) : chosen.has(p.id)
   );
 
+  // Puede traer también productos de otra parte del stock: esos no se tocan.
+  const shown = products.filter((p) => chosen.has(p.id)).length;
+
   function toggle(id: string, add: boolean) {
     setChosen((current) => {
       const next = new Set(current);
@@ -103,7 +106,7 @@ function SupplierForm({
       </label>
       <div>
         <label className={labelClass}>
-          Qué trae ({countLabel(chosen.size, "producto")})
+          Qué trae ({countLabel(shown, "producto")})
           <input
             type="search"
             value={search}
@@ -217,7 +220,10 @@ export default function SupplierManager({
             </h2>
             <p className="text-sm text-brand-cream/70">
               {s.phone ?? "Falta el teléfono"} ·{" "}
-              {countLabel(s.productIds.length, "producto")}
+              {countLabel(
+                products.filter((p) => s.productIds.includes(p.id)).length,
+                "producto"
+              )}
             </p>
             {s.note && (
               <p className="mt-1 text-sm text-brand-cream/70">{s.note}</p>
