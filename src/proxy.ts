@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ADMIN_SESSION_COOKIE, isValidSessionToken } from "@/lib/admin-auth";
+import { ADMIN_SESSION_COOKIE } from "@/lib/admin-auth";
+import { sessionOwner } from "@/lib/owners";
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -11,9 +12,7 @@ export async function proxy(req: NextRequest) {
   }
 
   const token = req.cookies.get(ADMIN_SESSION_COOKIE)?.value;
-  const authorized = await isValidSessionToken(token);
-
-  if (authorized) {
+  if (await sessionOwner(token)) {
     return NextResponse.next();
   }
 

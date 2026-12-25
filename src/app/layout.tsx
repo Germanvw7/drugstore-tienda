@@ -4,6 +4,7 @@ import Script from "next/script";
 import { Baloo_2, Inter } from "next/font/google";
 import "./globals.css";
 import { storeInfo } from "@/data/store-info";
+import { siteUrl } from "@/lib/site-url";
 import { themeInitScript } from "@/lib/theme-constants";
 
 const baloo = Baloo_2({
@@ -18,9 +19,17 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
+  metadataBase: siteUrl(),
+  openGraph: {
+    siteName: storeInfo.name,
+    locale: "es_AR",
+    type: "website",
+    images: "/icons/tienda-512.png",
+  },
   title: `${storeInfo.name} | ${storeInfo.tagline}`,
   description:
     "Kiosco, almacén, bebidas y comida. Pedí online por menor o por mayor y retirá en el local o recibilo por envío a domicilio.",
+  appleWebApp: { capable: true, title: storeInfo.name },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

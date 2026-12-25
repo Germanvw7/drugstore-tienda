@@ -2,5 +2,5 @@ import { NextResponse } from "next/server";
 import { listOrders } from "@/lib/orders";
 
 export async function GET() {
-  return NextResponse.json({ orders: listOrders() });
+  return NextResponse.json({ orders: await listOrders() });
 }

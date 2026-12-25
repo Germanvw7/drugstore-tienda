@@ -1,11 +1,15 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import ProductCard from "@/components/ProductCard";
-import { listOnSaleProducts } from "@/lib/products";
+import { isOnOffer } from "@/lib/price";
+import { listActiveProducts } from "@/lib/products";
+
+export const metadata: Metadata = { title: "Ofertas | Drugstore" };
 
 export const dynamic = "force-dynamic";
 
-export default function OfertasPage() {
-  const products = listOnSaleProducts();
+export default async function OfertasPage() {
+  const products = (await listActiveProducts()).filter(isOnOffer);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
@@ -30,7 +34,7 @@ export default function OfertasPage() {
           .
         </p>
       ) : (
-        <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4">
           {products.map((p) => (
             <ProductCard key={p.id} product={p} />
           ))}

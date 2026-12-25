@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import ProductForm from "@/components/admin/ProductForm";
-import { getProductById } from "@/lib/products";
+import { getAdminProduct } from "@/lib/products";
 
 export default async function EditProductPage({
   params,
@@ -8,7 +8,7 @@ export default async function EditProductPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const product = getProductById(id);
+  const product = await getAdminProduct(id);
 
   if (!product) {
     notFound();

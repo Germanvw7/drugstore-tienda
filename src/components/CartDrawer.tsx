@@ -3,17 +3,28 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { useCartStore } from "@/lib/cart-store";
-import { formatCurrency, unitPriceFor, isWholesale } from "@/lib/price";
-import QuantityStepper from "@/components/QuantityStepper";
+import { formatCurrency } from "@/lib/price";
+import CartLine from "@/components/CartLine";
+import CartSuggestions from "@/components/CartSuggestions";
+import { freeDeliveryNote } from "@/lib/delivery-fee";
+import { DeliverySettings, Product } from "@/types";
 import { useHydrated } from "@/lib/use-hydrated";
 
-export default function CartDrawer() {
+export default function CartDrawer({
+  products,
+  companions,
+  delivery,
+}: {
+  products: Product[];
+  companions: Record<string, string[]>;
+  delivery: DeliverySettings;
+}) {
   const isOpen = useCartStore((s) => s.isOpen);
   const close = useCartStore((s) => s.close);
   const items = useCartStore((s) => s.items);
-  const setQuantity = useCartStore((s) => s.setQuantity);
-  const removeItem = useCartStore((s) => s.removeItem);
   const subtotal = useCartStore((s) => s.subtotal());
+  const notice = useCartStore((s) => s.notice);
+  const deliveryNote = freeDeliveryNote(delivery, subtotal);
   const mounted = useHydrated();
 
   useEffect(() => {
@@ -50,49 +61,27 @@ export default function CartDrawer() {
         </div>
 
         <div className="scrollbar-thin flex-1 overflow-y-auto px-4 py-4">
+          {notice && (
+            <p
+              role="status"
+              className="mb-4 rounded-lg bg-brand-yellow/10 px-3 py-2 text-sm text-brand-cream"
+            >
+              {notice}
+            </p>
+          )}
           {!mounted || items.length === 0 ? (
             <p className="mt-10 text-center text-brand-cream/60">
               Todavía no agregaste productos.
             </p>
           ) : (
-            <ul className="flex flex-col gap-4">
-              {items.map((item) => {
-                const wholesale = isWholesale(item);
-                return (
-                  <li
-                    key={item.productId}
-                    className="flex gap-3 border-b border-brand-yellow/10 pb-4"
-                  >
-                    <div className="flex-1">
-                      <p className="font-semibold text-brand-cream">
-                        {item.name}
-                      </p>
-                      <p className="text-xs text-brand-cream/50">
-                        {formatCurrency(unitPriceFor(item))} / {item.unit}
-                        {wholesale && (
-                          <span className="ml-1 text-brand-yellow">
-                            (precio mayorista)
-                          </span>
-                        )}
-                      </p>
-                      <div className="mt-2 flex items-center justify-between">
-                        <QuantityStepper
-                          quantity={item.quantity}
-                          onChange={(q) => setQuantity(item.productId, q)}
-                          size="sm"
-                        />
-                        <button
-                          onClick={() => removeItem(item.productId)}
-                          className="text-xs text-brand-red hover:underline"
-                        >
-                          Quitar
-                        </button>
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+            <>
+              <ul className="flex flex-col gap-4">
+                {items.map((item) => (
+                  <CartLine key={item.productId} item={item} />
+                ))}
+              </ul>
+              <CartSuggestions products={products} companions={companions} />
+            </>
           )}
         </div>
 
@@ -104,6 +93,11 @@ export default function CartDrawer() {
                 {formatCurrency(subtotal)}
               </span>
             </div>
+            {deliveryNote && (
+              <p className="mb-3 rounded-lg bg-brand-yellow/10 px-3 py-2 text-center text-sm font-semibold text-brand-cream">
+                {deliveryNote}
+              </p>
+            )}
             <Link
               href="/checkout"
               onClick={close}
