@@ -12,19 +12,20 @@ import { isLow } from "@/lib/sections";
 import { Category, StockSection } from "@/types";
 
 export default async function ProductsPart({
-  only,
+  section,
   category,
 }: {
-  only?: StockSection; // sin sección, se ve todo
+  section: StockSection;
   category?: Category;
 }) {
   const storeId = await currentAdminStore();
   const otherStore = stores.find((s) => s.id !== storeId)!;
-  const [products, otherProducts, expirations] = await Promise.all([
+  const [allProducts, otherProducts, expirations] = await Promise.all([
     listStoreProducts(storeId),
     listStoreProducts(otherStore.id),
     listExpirations(),
   ]);
+  const products = allProducts.filter((p) => p.section === section);
   const otherStock = Object.fromEntries(
     otherProducts.map((p) => [p.id, p.stock])
   );
@@ -50,7 +51,9 @@ export default async function ProductsPart({
     <div className="mx-auto max-w-6xl px-4 py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-extrabold text-brand-cream">
-          {only ? "Stock de descartables" : "Control de stock"}
+          {section === "descartables"
+            ? "Stock de descartables"
+            : "Control de stock"}
         </h1>
         <Link
           href={`/admin/productos/nuevo${category ? `?rubro=${category.slug}` : ""}`}
@@ -59,20 +62,18 @@ export default async function ProductsPart({
           + Nuevo producto
         </Link>
       </div>
-      <StockTabs only={only} />
+      <StockTabs section={section} />
       <StorePicker current={storeId} />
 
-      {only ? (
+      {section === "descartables" ? (
         <p className="mt-5 text-brand-cream/80">
-          {summary
-            .filter((c) => c.slug === category?.slug)
-            .map((c) =>
-              [
-                countLabel(c.count, "producto"),
-                `${c.low} para reponer`,
-                `${c.expiring} por vencer`,
-              ].join(" · ")
-            )}
+          {summary.map((c) =>
+            [
+              countLabel(c.count, "producto"),
+              `${c.low} para reponer`,
+              `${c.expiring} por vencer`,
+            ].join(" · ")
+          )}
         </p>
       ) : category ? (
         <>
@@ -95,11 +96,7 @@ export default async function ProductsPart({
             {summary.map((c) => (
               <Link
                 key={c.slug}
-                href={
-                  c.slug === "descartables"
-                    ? "/admin/descartables"
-                    : `/admin/stock?rubro=${c.slug}`
-                }
+                href={`/admin/stock?rubro=${c.slug}`}
                 className="rounded-2xl border border-brand-yellow/20 bg-brand-black-soft p-3 text-sm hover:border-brand-yellow"
               >
                 <span className="block font-display text-base font-bold text-brand-cream">
@@ -132,7 +129,8 @@ export default async function ProductsPart({
         storeId={storeId}
         otherStore={otherStore}
         otherStock={otherStock}
-        products={products}
+        products={allProducts}
+        section={section}
         category={category?.slug}
         expiresOn={expiresOn}
       />

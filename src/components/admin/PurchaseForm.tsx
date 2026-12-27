@@ -23,12 +23,12 @@ export default function PurchaseForm({
   products,
   suppliers,
   storeId,
-  only,
+  section,
 }: {
   products: StoreProduct[];
   suppliers: Supplier[];
   storeId: StoreId;
-  only?: StockSection;
+  section: StockSection;
 }) {
   const router = useRouter();
   const [supplier, setSupplier] = useState("");
@@ -161,9 +161,9 @@ export default function PurchaseForm({
           <ul className="mt-1 rounded-lg border border-brand-yellow/20">
             {matches.length === 0 ? (
               <li className="px-3 py-2 text-sm text-brand-cream/60">
-                {only
+                {section === "descartables"
                   ? "No está en Descartables. Si es nuevo, cargalo con “+ Nuevo producto”."
-                  : "No está en la lista. Cargalo primero con “+ Nuevo producto” en Control de stock."}
+                  : "No está en la lista. Si es nuevo, cargalo con “+ Nuevo producto”. Los descartables se encargan en su parte."}
               </li>
             ) : (
               matches.map((p) => (

@@ -8,6 +8,7 @@ import { getOrder } from "@/lib/orders";
 import { currentOwner } from "@/lib/owners";
 import { hashPassword, matchesPassword } from "@/lib/password";
 import { formatCurrency, netTotal } from "@/lib/price";
+import { screenFor } from "@/lib/sections";
 import { listStockAlerts } from "@/lib/stock";
 
 export type PushTarget = { endpoint: string; p256dh: string; auth: string };
@@ -260,7 +261,7 @@ export async function notifyLowStock() {
             .slice(0, 3)
             .map((a) => a.message)
             .join(". "),
-          url: "/admin/stock",
+          url: screenFor(alerts, "products"),
         }
   );
 }
@@ -304,7 +305,7 @@ export async function notifyExpirations() {
             .slice(0, 3)
             .map((a) => a.message)
             .join(". "),
-    url: "/admin/stock/vencimientos",
+    url: screenFor(alerts, "expirations"),
   });
 }
 

@@ -5,12 +5,12 @@ import { listWaitedProducts } from "@/lib/stock-requests";
 import { StockSection } from "@/types";
 
 export default async function WaitedPart({
-  only,
+  section,
 }: {
-  only?: StockSection; // sin sección, se ve todo
+  section: StockSection;
 }) {
   const products = (await listWaitedProducts()).filter(
-    (p) => !only || p.section === only
+    (p) => p.section === section
   );
   const requestHeaders = await headers();
   const host = requestHeaders.get("host");
@@ -19,9 +19,11 @@ export default async function WaitedPart({
   return (
     <div className="mx-auto max-w-3xl px-4 py-10">
       <h1 className="font-display text-3xl font-extrabold text-brand-cream">
-        {only ? "Descartables que piden y no hay" : "Lo que piden y no hay"}
+        {section === "descartables"
+          ? "Descartables que piden y no hay"
+          : "Lo que piden y no hay"}
       </h1>
-      <StockTabs only={only} />
+      <StockTabs section={section} />
       <p className="mt-4 text-sm text-brand-cream/60">
         Clientes que dejaron su teléfono en un producto agotado. Los mensajes
         los mandás vos. Cada pedido se borra solo a los 90 días.

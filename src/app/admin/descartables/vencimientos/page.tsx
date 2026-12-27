@@ -3,5 +3,5 @@ import ExpirationsPart from "@/components/admin/stock/ExpirationsPart";
 export const dynamic = "force-dynamic";
 
 export default function DescartablesVencimientosPage() {
-  return <ExpirationsPart only="descartables" />;
+  return <ExpirationsPart section="descartables" />;
 }

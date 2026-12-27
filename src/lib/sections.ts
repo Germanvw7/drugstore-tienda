@@ -7,6 +7,37 @@ export const sectionLabel: Record<StockSection, string> = {
 
 export const sections: StockSection[] = ["mercaderia", "descartables"];
 
+/** Cada sección tiene sus propias pantallas en el panel. */
+export const sectionLinks = {
+  mercaderia: {
+    products: "/admin/stock",
+    expirations: "/admin/stock/vencimientos",
+    purchases: "/admin/encargos",
+    suppliers: "/admin/encargos/proveedores",
+    waited: "/admin/stock/avisos",
+  },
+  descartables: {
+    products: "/admin/descartables",
+    expirations: "/admin/descartables/vencimientos",
+    purchases: "/admin/descartables/encargos",
+    suppliers: "/admin/descartables/proveedores",
+    waited: "/admin/descartables/avisos",
+  },
+} satisfies Record<StockSection, Record<string, string>>;
+
+export type SectionScreen = keyof (typeof sectionLinks)["mercaderia"];
+
+/** A dónde lleva un aviso: a su parte, o a "Hoy" si hay de las dos. */
+export function screenFor(
+  items: { section: StockSection }[],
+  screen: SectionScreen
+): string {
+  const [first] = items;
+  return first && items.every((i) => i.section === first.section)
+    ? sectionLinks[first.section][screen]
+    : "/admin";
+}
+
 export function sectionOf(category: string): StockSection {
   return category === "descartables" ? "descartables" : "mercaderia";
 }

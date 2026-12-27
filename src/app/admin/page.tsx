@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import AutoRefresh from "@/components/AutoRefresh";
+import SectionLinks from "@/components/admin/SectionLinks";
 import PushToggle from "@/components/PushToggle";
 import { storeAddress, stores } from "@/data/stores";
 import {
@@ -179,12 +180,11 @@ export default async function AdminHomePage() {
                   ? "1 producto está debajo de su mínimo."
                   : `${alerts.length} productos están debajo de su mínimo.`}
               </p>
-              <Link
-                href="/admin/encargos"
-                className="mt-2 inline-block text-sm font-semibold text-brand-yellow hover:underline"
-              >
-                Hacer un encargo →
-              </Link>
+              <SectionLinks
+                items={alerts}
+                screen="purchases"
+                label="Hacer un encargo"
+              />
             </>
           )}
         </Card>
@@ -236,12 +236,11 @@ export default async function AdminHomePage() {
                 </li>
               ))}
             </ul>
-            <Link
-              href="/admin/stock/vencimientos"
-              className="mt-3 inline-block text-sm font-semibold text-brand-yellow hover:underline"
-            >
-              Ver todos ({expirations.length}) →
-            </Link>
+            <SectionLinks
+              items={expirations}
+              screen="expirations"
+              label="Ver todos"
+            />
           </Card>
         )}
 
@@ -252,12 +251,11 @@ export default async function AdminHomePage() {
                 ? "Volvió un producto que esperaba 1 cliente."
                 : `Volvieron productos que esperaban ${countLabel(toNotify, "cliente")}.`}
             </p>
-            <Link
-              href="/admin/stock/avisos"
-              className="mt-3 inline-block text-sm font-semibold text-brand-yellow hover:underline"
-            >
-              Avisarles →
-            </Link>
+            <SectionLinks
+              items={waited.filter((p) => p.requests.some((r) => r.available))}
+              screen="waited"
+              label="Avisarles"
+            />
           </Card>
         )}
 

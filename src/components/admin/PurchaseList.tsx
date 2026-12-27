@@ -11,6 +11,7 @@ import AmountFields, {
   draftOf,
 } from "@/components/AmountFields";
 import { formatQty, orderedLabel } from "@/lib/quantity";
+import { sectionLinks } from "@/lib/sections";
 import { notifyStockChanged } from "@/lib/stock-events";
 import { purchaseMessage, whatsappLink } from "@/lib/whatsapp";
 import WhatsAppLink from "@/components/WhatsAppLink";
@@ -22,12 +23,12 @@ type ShownPurchase = Purchase & { others?: number };
 function PendingPurchase({
   purchase,
   phone,
-  only,
+  section,
   onReceived,
 }: {
   purchase: ShownPurchase;
   phone?: string; // del proveedor
-  only?: StockSection;
+  section: StockSection;
   onReceived: (uncounted: string[]) => void;
 }) {
   const router = useRouter();
@@ -165,11 +166,7 @@ function PendingPurchase({
               </WhatsAppLink>
             ) : (
               <Link
-                href={
-                  only
-                    ? "/admin/descartables/proveedores"
-                    : "/admin/encargos/proveedores"
-                }
+                href={sectionLinks[section].suppliers}
                 className="font-semibold text-brand-yellow hover:underline"
               >
                 Cargar su teléfono para mandarlo por WhatsApp →
@@ -244,11 +241,11 @@ function PendingPurchase({
 export default function PurchaseList({
   purchases,
   suppliers,
-  only,
+  section,
 }: {
   purchases: ShownPurchase[];
   suppliers: Supplier[];
-  only?: StockSection;
+  section: StockSection;
 }) {
   const [uncounted, setUncounted] = useState<string[]>([]);
   const pending = purchases.filter((p) => p.status === "pendiente");
@@ -280,7 +277,7 @@ export default function PurchaseList({
               <PendingPurchase
                 key={p.id}
                 purchase={p}
-                only={only}
+                section={section}
                 phone={
                   suppliers.find(
                     (s) => s.name.toLowerCase() === p.supplier.toLowerCase()

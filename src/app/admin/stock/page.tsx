@@ -12,5 +12,10 @@ export default async function AdminStockPage({
   const { rubro } = await searchParams;
   // Los descartables tienen su propia parte.
   if (rubro === "descartables") redirect("/admin/descartables");
-  return <ProductsPart category={categories.find((c) => c.slug === rubro)} />;
+  return (
+    <ProductsPart
+      section="mercaderia"
+      category={categories.find((c) => c.slug === rubro)}
+    />
+  );
 }

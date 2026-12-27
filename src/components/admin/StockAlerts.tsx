@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { storeAddress } from "@/data/stores";
+import { sectionLinks } from "@/lib/sections";
 import { onStockChanged } from "@/lib/stock-events";
 import { ExpirationAlert, StockAlert, StockSection } from "@/types";
 
@@ -51,10 +52,18 @@ export default function StockAlerts() {
     };
   }, [isLogin, pathname]);
 
-  // En la parte de descartables no aparece nada de los otros rubros.
-  const inDescartables = pathname.startsWith("/admin/descartables");
+  // En las pantallas de una sección no aparece nada de la otra.
+  const current: StockSection | undefined = pathname.startsWith(
+    "/admin/descartables"
+  )
+    ? "descartables"
+    : /^\/admin\/(stock|encargos)(\/(vencimientos|avisos|proveedores))?$/.test(
+          pathname
+        )
+      ? "mercaderia"
+      : undefined;
   const isShown = (a: { section: StockSection }) =>
-    !inDescartables || a.section === "descartables";
+    !current || a.section === current;
   const alerts = allAlerts.filter(isShown);
   const expirations = allExpirations.filter(isShown);
 
@@ -82,7 +91,7 @@ export default function StockAlerts() {
               className="flex flex-wrap items-baseline gap-x-3 text-sm"
             >
               <Link
-                href={`${inDescartables ? "/admin/descartables" : "/admin/stock"}/vencimientos`}
+                href={sectionLinks[e.section].expirations}
                 className="font-bold text-brand-cream hover:underline"
               >
                 📅 {e.message}

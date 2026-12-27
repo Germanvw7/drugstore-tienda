@@ -21,13 +21,13 @@ Entrá a **`/admin`** con la contraseña que definas en `ADMIN_PASSWORD` (ver
 sección de configuración más abajo). Es solo para los dueños. Control de
 stock y Ventas se manejan por local, con un selector arriba. Desde ahí podés:
 
-- **Control de stock**: todo lo de stock en una pestaña, con Productos,
-  Vencimientos, Encargos, Proveedores y lo que piden y no hay. Los productos se
-  ven por rubro. Cada uno se cuenta por unidad o por caja. En cada producto podés
+- **Control de stock**: todo el stock menos los descartables, en una pestaña con
+  Productos, Vencimientos, Encargos, Proveedores y lo que piden y no hay. Los
+  productos se ven por rubro. Cada uno se cuenta por unidad o por caja. En cada producto podés
   contar, cargar un ingreso, poner un mínimo y ver el historial. Un producto
   "sin contar" no es lo mismo que cero: no avisa ni frena ventas. Cuando queda
   menos del mínimo aparece un aviso en todo el panel.
-- **Descartables**: lo mismo que Control de stock, pero solo con bolsas, cajas de
+- **Descartables**: lo mismo que Control de stock, aparte y solo con bolsas, cajas de
   pizza y demás descartables. Un encargo que mezcla rubros se recibe desde
   Control de stock.
 - **Ventas**: ventas del mostrador, con precio mayorista automático y totales

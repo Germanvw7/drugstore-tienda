@@ -6,9 +6,9 @@ import { listAdminProducts } from "@/lib/products";
 import { StockSection } from "@/types";
 
 export default async function ExpirationsPart({
-  only,
+  section,
 }: {
-  only?: StockSection; // sin sección, se ve todo
+  section: StockSection;
 }) {
   const [expirations, products, storeId] = await Promise.all([
     listExpirations(),
@@ -19,17 +19,19 @@ export default async function ExpirationsPart({
   return (
     <div className="mx-auto max-w-3xl px-4 py-10">
       <h1 className="font-display text-3xl font-extrabold text-brand-cream">
-        {only ? "Vencimientos de descartables" : "Vencimientos"}
+        {section === "descartables"
+          ? "Vencimientos de descartables"
+          : "Vencimientos"}
       </h1>
-      <StockTabs only={only} />
+      <StockTabs section={section} />
       <p className="mt-4 text-sm text-brand-cream/60">
         La fecha se puede poner al cargar mercadería o acá. Si un producto se
         queda sin stock, deja de aparecer.
       </p>
       <ExpirationManager
-        expirations={expirations.filter((e) => !only || e.section === only)}
+        expirations={expirations.filter((e) => e.section === section)}
         products={products
-          .filter((p) => !only || p.section === only)
+          .filter((p) => p.section === section)
           .map(({ id, name }) => ({ id, name }))}
         defaultStore={storeId}
       />

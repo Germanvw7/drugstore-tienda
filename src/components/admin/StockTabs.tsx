@@ -1,28 +1,24 @@
 import SectionTabs from "@/components/admin/SectionTabs";
+import { sectionLinks } from "@/lib/sections";
 import { StockSection } from "@/types";
 
-const all = [
-  { href: "/admin/stock", label: "Productos" },
-  { href: "/admin/stock/vencimientos", label: "Vencimientos" },
-  { href: "/admin/encargos", label: "Encargos" },
-  { href: "/admin/encargos/proveedores", label: "Proveedores" },
-  { href: "/admin/stock/avisos", label: "Piden y no hay" },
-];
-
-const descartables = [
-  { href: "/admin/descartables", label: "Productos" },
-  { href: "/admin/descartables/vencimientos", label: "Vencimientos" },
-  { href: "/admin/descartables/encargos", label: "Encargos" },
-  { href: "/admin/descartables/proveedores", label: "Proveedores" },
-  { href: "/admin/descartables/avisos", label: "Piden y no hay" },
-];
-
-/** Las pantallas de Control de stock, o las de la parte de descartables. */
-export default function StockTabs({ only }: { only?: StockSection }) {
+/** Las pantallas de Control de stock o las de Descartables. */
+export default function StockTabs({ section }: { section: StockSection }) {
+  const links = sectionLinks[section];
   return (
     <SectionTabs
-      label={only ? "Stock de descartables" : "Secciones de control de stock"}
-      tabs={only ? descartables : all}
+      label={
+        section === "descartables"
+          ? "Stock de descartables"
+          : "Secciones de control de stock"
+      }
+      tabs={[
+        { href: links.products, label: "Productos" },
+        { href: links.expirations, label: "Vencimientos" },
+        { href: links.purchases, label: "Encargos" },
+        { href: links.suppliers, label: "Proveedores" },
+        { href: links.waited, label: "Piden y no hay" },
+      ]}
     />
   );
 }

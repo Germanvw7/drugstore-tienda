@@ -10,9 +10,9 @@ import { listSuppliers } from "@/lib/suppliers";
 import { StockSection } from "@/types";
 
 export default async function PurchasesPart({
-  only,
+  section,
 }: {
-  only?: StockSection; // sin sección, se ve todo
+  section: StockSection;
 }) {
   const storeId = await currentAdminStore();
   const [allProducts, allPurchases, suppliers] = await Promise.all([
@@ -20,22 +20,28 @@ export default async function PurchasesPart({
     listPurchases(storeId),
     listSuppliers(),
   ]);
-  const products = allProducts.filter((p) => !only || p.section === only);
+  const products = allProducts.filter((p) => p.section === section);
   const ids = new Set(products.map((p) => p.id));
-  // De un encargo con de todo, acá se ven solo los productos de esta parte.
+  const descartables = new Set(
+    allProducts.filter((p) => p.section === "descartables").map((p) => p.id)
+  );
+  // Un encargo con de todo se ve y se recibe entero en Control de stock; en
+  // Descartables se ven solo los suyos.
   const purchases = allPurchases.flatMap((purchase) => {
-    if (!only) return purchase;
-    const items = purchase.items.filter((i) => ids.has(i.productId));
-    if (items.length === 0) return [];
-    return { ...purchase, items, others: purchase.items.length - items.length };
+    const own = purchase.items.filter((i) => descartables.has(i.productId));
+    const others = purchase.items.length - own.length;
+    if (section === "mercaderia") return others > 0 ? purchase : [];
+    return own.length > 0 ? { ...purchase, items: own, others } : [];
   });
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
       <h1 className="font-display text-3xl font-extrabold text-brand-cream">
-        {only ? "Encargos de descartables" : "Encargos a proveedores"}
+        {section === "descartables"
+          ? "Encargos de descartables"
+          : "Encargos a proveedores"}
       </h1>
-      <StockTabs only={only} />
+      <StockTabs section={section} />
       <p className="mt-4 text-brand-cream/60">
         Lo que les pedís a los proveedores. Se suma al stock recién cuando lo
         recibís.
@@ -45,10 +51,14 @@ export default async function PurchasesPart({
         key={storeId}
         storeId={storeId}
         products={products}
-        suppliers={only ? suppliersOf(suppliers, ids) : suppliers}
-        only={only}
+        suppliers={suppliersOf(suppliers, ids)}
+        section={section}
       />
-      <PurchaseList purchases={purchases} suppliers={suppliers} only={only} />
+      <PurchaseList
+        purchases={purchases}
+        suppliers={suppliers}
+        section={section}
+      />
     </div>
   );
 }

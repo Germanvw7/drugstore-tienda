@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export default function DescartablesPage() {
   return (
     <ProductsPart
-      only="descartables"
+      section="descartables"
       category={categories.find((c) => c.slug === "descartables")}
     />
   );

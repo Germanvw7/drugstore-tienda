@@ -3,5 +3,5 @@ import SuppliersPart from "@/components/admin/stock/SuppliersPart";
 export const dynamic = "force-dynamic";
 
 export default function DescartablesProveedoresPage() {
-  return <SuppliersPart only="descartables" />;
+  return <SuppliersPart section="descartables" />;
 }

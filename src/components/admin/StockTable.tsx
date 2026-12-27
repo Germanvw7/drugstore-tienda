@@ -14,7 +14,7 @@ import { daysUntil, formatShortDay, SOON_DAYS } from "@/lib/business-day";
 import { isLow } from "@/lib/sections";
 import { matchesSearch } from "@/lib/search";
 import { send } from "@/lib/send";
-import { StoreProduct } from "@/types";
+import { StockSection, StoreProduct } from "@/types";
 
 type Filter = "todos" | "sin_contar" | "bajos";
 
@@ -52,6 +52,7 @@ export default function StockTable({
   storeId,
   otherStore,
   otherStock,
+  section,
   category,
   expiresOn,
 }: {
@@ -59,7 +60,8 @@ export default function StockTable({
   storeId: StoreId;
   otherStore: { id: StoreId; address: string };
   otherStock: Record<string, number | null>;
-  category?: string; // sin rubro, se ven todos
+  section: StockSection;
+  category?: string; // sin rubro, se ven todos los de la sección
   expiresOn: Record<string, string>; // el vencimiento más próximo de cada uno
 }) {
   const router = useRouter();
@@ -74,7 +76,7 @@ export default function StockTable({
   );
 
   const inCategory = products.filter(
-    (p) => !category || p.category === category
+    (p) => p.section === section && (!category || p.category === category)
   );
   const uncounted = inCategory.filter((p) => p.stock === null).length;
   const low = inCategory.filter(isLow).length;
