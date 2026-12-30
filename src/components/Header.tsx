@@ -7,7 +7,7 @@ import CartButton from "@/components/CartButton";
 import ThemeToggle from "@/components/ThemeToggle";
 import CategoryMegaMenu from "@/components/CategoryMegaMenu";
 import SearchForm from "@/components/SearchForm";
-import { CloseIcon, HeartIcon, MenuIcon } from "@/components/icons";
+import { CloseIcon, HeartIcon, MenuIcon, UserIcon } from "@/components/icons";
 import ShopPicker from "@/components/ShopPicker";
 import { categories } from "@/data/categories";
 import { Product } from "@/types";
@@ -36,7 +36,7 @@ export default function Header({ products }: { products: Product[] }) {
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2.5">
         <Logo />
 
-        <nav className="hidden items-center gap-4 whitespace-nowrap xl:flex">
+        <nav className="hidden items-center gap-3 whitespace-nowrap xl:flex">
           <CategoryMegaMenu products={products} />
           {navLinks.map((link) => (
             <Link
@@ -63,6 +63,15 @@ export default function Header({ products }: { products: Product[] }) {
             className="hidden h-10 w-10 items-center justify-center rounded-full border border-brand-yellow/30 text-brand-yellow hover:bg-brand-yellow/10 xl:flex"
           >
             <HeartIcon />
+          </Link>
+          <Link
+            href="/admin"
+            prefetch={false}
+            aria-label="Acceso del local"
+            title="Acceso del local"
+            className="hidden h-10 w-10 items-center justify-center rounded-full border border-brand-yellow/30 text-brand-yellow hover:bg-brand-yellow/10 xl:flex"
+          >
+            <UserIcon />
           </Link>
           <CartButton />
           <button
@@ -98,6 +107,15 @@ export default function Header({ products }: { products: Product[] }) {
                 {link.label}
               </Link>
             ))}
+            <Link
+              href="/admin"
+              prefetch={false}
+              onClick={() => setMenuOpen(false)}
+              className="flex items-center gap-2 rounded px-2 py-2 text-sm font-semibold uppercase tracking-wide text-brand-yellow hover:bg-brand-yellow/10"
+            >
+              <UserIcon />
+              Acceso del local
+            </Link>
             <div className="mt-2 flex flex-wrap gap-2 border-t border-brand-yellow/10 pt-3">
               {categories
                 .filter((c) => products.some((p) => p.category === c.slug))

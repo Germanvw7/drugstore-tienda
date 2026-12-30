@@ -7,7 +7,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") || "/admin";
+  // Solo a pantallas del panel: un enlace ajeno no puede mandar a otro sitio.
+  const requested = searchParams.get("next");
+  const next = requested?.startsWith("/admin") ? requested : "/admin";
 
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);

@@ -53,6 +53,13 @@ export default function Footer({ schedules }: { schedules: Schedules }) {
             <Link href="/ayuda" className="text-brand-yellow hover:underline">
               Preguntas frecuentes
             </Link>
+            <Link
+              href="/admin"
+              prefetch={false}
+              className="text-brand-yellow hover:underline"
+            >
+              Acceso del local
+            </Link>
           </div>
         </div>
 

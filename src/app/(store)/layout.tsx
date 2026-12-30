@@ -8,9 +8,11 @@ import VisitTracker from "@/components/VisitTracker";
 import HoursProvider from "@/components/HoursProvider";
 import { getDeliverySettings } from "@/lib/delivery";
 import { getSchedules } from "@/lib/store-hours";
+import OwnerBar from "@/components/OwnerBar";
 import CartSync from "@/components/CartSync";
 import { releaseUnpaidOrders } from "@/lib/payments";
 import { notifyExpirations } from "@/lib/push";
+import { currentOwner } from "@/lib/owners";
 import { getPopular } from "@/lib/popular";
 import { listActiveProducts } from "@/lib/products";
 
@@ -25,15 +27,18 @@ export default async function StoreLayout({
 }) {
   after(releaseUnpaidOrders);
   after(notifyExpirations);
-  const [products, { companions }, schedules, delivery] = await Promise.all([
-    listActiveProducts(),
-    getPopular(),
-    getSchedules(),
-    getDeliverySettings(),
-  ]);
+  const [products, { companions }, schedules, delivery, owner] =
+    await Promise.all([
+      listActiveProducts(),
+      getPopular(),
+      getSchedules(),
+      getDeliverySettings(),
+      currentOwner(),
+    ]);
 
   return (
     <HoursProvider schedules={schedules}>
+      {owner && <OwnerBar />}
       <Header products={products} />
       <main className="flex-1">{children}</main>
       <Footer schedules={schedules} />
