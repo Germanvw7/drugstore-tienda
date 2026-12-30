@@ -18,7 +18,9 @@ Abrí http://localhost:3000
 ## Panel de administración
 
 Entrá a **`/admin`** con la contraseña que definas en `ADMIN_PASSWORD` (ver
-sección de configuración más abajo). Es solo para los dueños. Control de
+sección de configuración más abajo). Es solo para los dueños. También se
+entra con "Acceso del local", en el menú y al pie de la tienda; con la sesión
+abierta, la tienda muestra arriba los atajos al panel. Control de
 stock y Ventas se manejan por local, con un selector arriba. Desde ahí podés:
 
 - **Control de stock**: todo el stock menos los descartables, en una pestaña con
