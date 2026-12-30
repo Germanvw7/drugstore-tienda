@@ -3,6 +3,7 @@ import path from "node:path";
 import {
   Client,
   createClient,
+  InStatement,
   InValue,
   ResultSet,
   Transaction,
@@ -12,11 +13,18 @@ import { migrate } from "@/lib/schema";
 /** Valores que se pueden pasar a una consulta: por posición o por nombre. */
 type Args = InValue[] | Record<string, InValue>;
 
+export type Statement = { sql: string; args?: Args };
+
 export type Db = {
   all<T>(sql: string, args?: Args): Promise<T[]>;
   get<T>(sql: string, args?: Args): Promise<T | undefined>;
   /** Devuelve cuántas filas cambió. */
   run(sql: string, args?: Args): Promise<number>;
+  /**
+   * Escribe muchas cosas juntas en un solo viaje a la base, todas o ninguna.
+   * Con la base alojada, de a una pueden pasarse del tiempo permitido.
+   */
+  batch(statements: Statement[]): Promise<number>;
 };
 
 type Connection = {
@@ -61,8 +69,18 @@ function toRows<T>(result: ResultSet): T[] {
   );
 }
 
-function queries(execute: (sql: string, args: Args) => Promise<ResultSet>): Db {
+function queries(
+  execute: (sql: string, args: Args) => Promise<ResultSet>,
+  batch: (statements: InStatement[]) => Promise<ResultSet[]>
+): Db {
   return {
+    batch: async (statements) => {
+      if (statements.length === 0) return 0;
+      const results = await batch(
+        statements.map(({ sql, args = [] }) => ({ sql, args }))
+      );
+      return results.reduce((sum, r) => sum + r.rowsAffected, 0);
+    },
     all: async <T>(sql: string, args: Args = []) =>
       toRows<T>(await execute(sql, args)),
     get: async <T>(sql: string, args: Args = []) =>
@@ -97,10 +115,18 @@ async function runTransaction<T>(
 async function readyConnection(): Promise<Connection> {
   const conn = connection();
   conn.ready ??= migrate(
-    queries((sql, args) => conn.client.execute({ sql, args })),
+    queries(
+      (sql, args) => conn.client.execute({ sql, args }),
+      (statements) => conn.client.batch(statements, "write")
+    ),
     (fn) =>
       runTransaction(conn, (tx) =>
-        fn(queries((sql, args) => tx.execute({ sql, args })))
+        fn(
+          queries(
+            (sql, args) => tx.execute({ sql, args }),
+            (statements) => tx.batch(statements)
+          )
+        )
       )
   ).catch((err) => {
     conn.ready = undefined; // se reintenta en el próximo pedido
@@ -122,11 +148,23 @@ async function execute(
   return isWrite ? enqueue(conn, job) : job();
 }
 
-const reads = queries((sql, args) => execute(sql, args, false));
-const writes = queries((sql, args) => execute(sql, args, true));
+async function executeBatch(statements: InStatement[]): Promise<ResultSet[]> {
+  const tx = currentTransaction.getStore();
+  if (tx) return tx.batch(statements);
+  const conn = await readyConnection();
+  return enqueue(conn, () => conn.client.batch(statements, "write"));
+}
+
+const reads = queries((sql, args) => execute(sql, args, false), executeBatch);
+const writes = queries((sql, args) => execute(sql, args, true), executeBatch);
 
 /** Dentro de `transaction`, todas las consultas usan esa transacción. */
-export const db: Db = { all: reads.all, get: reads.get, run: writes.run };
+export const db: Db = {
+  all: reads.all,
+  get: reads.get,
+  run: writes.run,
+  batch: writes.batch,
+};
 
 /**
  * Ejecuta todo o nada. Desde el principio nadie más puede escribir, así que lo

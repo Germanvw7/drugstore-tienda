@@ -295,11 +295,10 @@ export type PriceChange = {
  * tienda.
  */
 export async function updatePrices(changes: PriceChange[]): Promise<number> {
-  return transaction(async () => {
-    let updated = 0;
-    for (const change of changes) {
-      updated += await db.run(
-        `UPDATE products SET
+  const now = new Date().toISOString();
+  return db.batch(
+    changes.map((change) => ({
+      sql: `UPDATE products SET
           active = CASE WHEN retailPrice <= 0 AND @retailPrice > 0
             THEN 1 ELSE active END,
           retailPrice = COALESCE(@retailPrice, retailPrice),
@@ -307,18 +306,16 @@ export async function updatePrices(changes: PriceChange[]): Promise<number> {
           cost = CASE WHEN @hasCost THEN @cost ELSE cost END,
           updatedAt = @updatedAt
         WHERE id = @id`,
-        {
-          id: change.id,
-          retailPrice: change.retailPrice ?? null,
-          wholesalePrice: change.wholesalePrice ?? null,
-          hasCost: change.cost === undefined ? 0 : 1,
-          cost: change.cost ?? null,
-          updatedAt: new Date().toISOString(),
-        }
-      );
-    }
-    return updated;
-  });
+      args: {
+        id: change.id,
+        retailPrice: change.retailPrice ?? null,
+        wholesalePrice: change.wholesalePrice ?? null,
+        hasCost: change.cost === undefined ? 0 : 1,
+        cost: change.cost ?? null,
+        updatedAt: now,
+      },
+    }))
+  );
 }
 
 export async function deleteProduct(id: string): Promise<void> {

@@ -1,6 +1,6 @@
 import { nanoid } from "nanoid";
 import { seedProducts } from "@/data/seed-products";
-import type { Db } from "@/lib/db";
+import type { Db, Statement } from "@/lib/db";
 
 // Hay que subirla con cada cambio de tablas o de catálogo: mientras coincida
 // con la guardada en la base, no se vuelve a revisar nada.
@@ -285,38 +285,45 @@ async function savedVersion(db: Db): Promise<number> {
   return row?.value ?? 0;
 }
 
-async function addMissingColumns(db: Db) {
+/** Lo que hace falta para sumar las columnas que no están. */
+async function missingColumns(db: Db): Promise<Statement[]> {
+  const rows = await db.all<{ name: string }>(
+    `SELECT t.name || '.' || c.name AS name
+       FROM sqlite_master t, pragma_table_info(t.name) c WHERE t.type = 'table'`
+  );
+  const existing = new Set(rows.map((r) => r.name));
+  const statements: Statement[] = [];
   for (const [table, column, type] of ADDED_COLUMNS) {
-    const exists = await db.get(
-      `SELECT 1 FROM pragma_table_info('${table}') WHERE name = ?`,
-      [column]
-    );
-    if (exists) continue;
-    await db.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+    if (existing.has(`${table}.${column}`)) continue;
+    statements.push({
+      sql: `ALTER TABLE ${table} ADD COLUMN ${column} ${type}`,
+    });
     if (column === "alertName") {
       for (const p of seedProducts) {
         if (!p.alertName) continue;
-        await db.run(`UPDATE products SET alertName = ? WHERE slug = ?`, [
-          p.alertName,
-          p.slug,
-        ]);
+        statements.push({
+          sql: `UPDATE products SET alertName = ? WHERE slug = ?`,
+          args: [p.alertName, p.slug],
+        });
       }
     }
     if (column === "collectedAt") {
       // De los pedidos viejos no se sabe cuándo se cobraron.
-      await db.run(
-        `UPDATE orders SET collectedAt = createdAt WHERE paymentStatus = 'paid'
-           OR (paymentMethod = 'efectivo' AND status = 'entregado')`
-      );
+      statements.push({
+        sql: `UPDATE orders SET collectedAt = createdAt WHERE paymentStatus = 'paid'
+           OR (paymentMethod = 'efectivo' AND status = 'entregado')`,
+      });
     }
     if (column === "alcohol") {
       for (const p of seedProducts.filter((p) => p.alcohol)) {
-        await db.run(`UPDATE products SET alcohol = 1 WHERE slug = ?`, [
-          p.slug,
-        ]);
+        statements.push({
+          sql: `UPDATE products SET alcohol = 1 WHERE slug = ?`,
+          args: [p.slug],
+        });
       }
     }
   }
+  return statements;
 }
 
 /**
@@ -324,13 +331,12 @@ async function addMissingColumns(db: Db) {
  * productos solo le agrega los de versiones nuevas, una única vez: si después
  * se eliminan, no vuelven.
  */
-async function seedCatalog(db: Db, version: number) {
-  const isEmpty = !(await db.get(`SELECT 1 FROM products LIMIT 1`));
+function seedCatalog(isEmpty: boolean, version: number): Statement[] {
   const now = new Date().toISOString();
-  for (const p of seedProducts) {
-    if (!isEmpty && (p.since ?? 0) <= version) continue;
-    await db.run(
-      `INSERT INTO products (
+  return seedProducts
+    .filter((p) => isEmpty || (p.since ?? 0) > version)
+    .map((p) => ({
+      sql: `INSERT INTO products (
       id, slug, name, category, description, unit, retailPrice,
       wholesalePrice, wholesaleMinQty, featured, onSale, originalPrice,
       active, alcohol, alertName, createdAt, updatedAt
@@ -338,7 +344,7 @@ async function seedCatalog(db: Db, version: number) {
       @wholesalePrice, @wholesaleMinQty, @featured, @onSale, @originalPrice,
       @active, @alcohol, @alertName, @createdAt, @updatedAt)
     ON CONFLICT (slug) DO NOTHING`,
-      {
+      args: {
         id: nanoid(10),
         slug: p.slug,
         name: p.name,
@@ -356,9 +362,8 @@ async function seedCatalog(db: Db, version: number) {
         alertName: p.alertName ?? null,
         createdAt: now,
         updatedAt: now,
-      }
-    );
-  }
+      },
+    }));
 }
 
 // Sobre columnas agregadas: se crean después de sumarlas.
@@ -378,21 +383,26 @@ export async function migrate(
   await transaction(async (tx) => {
     const version = await savedVersion(tx);
     if (version >= SCHEMA_VERSION) return;
-    for (const sql of TABLES) await tx.run(sql);
-    await addMissingColumns(tx);
-    for (const sql of LATE_INDEXES) await tx.run(sql);
-    await seedCatalog(tx, version);
+    // Todo en pocos viajes: la base alojada corta una transacción larga.
+    await tx.batch(TABLES.map((sql) => ({ sql })));
+    const isEmpty = !(await tx.get(`SELECT 1 FROM products LIMIT 1`));
+    const statements: Statement[] = [
+      ...(await missingColumns(tx)),
+      ...LATE_INDEXES.map((sql) => ({ sql })),
+      ...seedCatalog(isEmpty, version),
+    ];
     if (version < 13) {
       // Los proveedores eran solo un nombre escrito en cada encargo.
-      await tx.run(
-        `INSERT OR IGNORE INTO suppliers (id, name)
-           SELECT id, supplier FROM purchases ORDER BY createdAt DESC`
-      );
+      statements.push({
+        sql: `INSERT OR IGNORE INTO suppliers (id, name)
+           SELECT id, supplier FROM purchases ORDER BY createdAt DESC`,
+      });
     }
-    await tx.run(
-      `INSERT INTO meta (key, value) VALUES ('schema', ?)
+    statements.push({
+      sql: `INSERT INTO meta (key, value) VALUES ('schema', ?)
        ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
-      [SCHEMA_VERSION]
-    );
+      args: [SCHEMA_VERSION],
+    });
+    await tx.batch(statements);
   });
 }
