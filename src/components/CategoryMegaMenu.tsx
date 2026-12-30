@@ -5,7 +5,11 @@ import Link from "next/link";
 import { categories } from "@/data/categories";
 import { Product } from "@/types";
 
-export default function CategoryMegaMenu({ products }: { products: Product[] }) {
+export default function CategoryMegaMenu({
+  products,
+}: {
+  products: Product[];
+}) {
   const [open, setOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState(
     categories[0]?.slug ?? ""
@@ -71,25 +75,27 @@ export default function CategoryMegaMenu({ products }: { products: Product[] }) 
                 <span aria-hidden>›</span>
               </Link>
               <div className="my-1 border-t border-brand-yellow/10" />
-              {categories.map((c) => (
-                <Link
-                  key={c.slug}
-                  href={`/productos?categoria=${c.slug}`}
-                  onMouseEnter={() => setActiveCategory(c.slug)}
-                  onFocus={() => setActiveCategory(c.slug)}
-                  onClick={close}
-                  className={`flex items-center justify-between gap-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
-                    activeCategory === c.slug
-                      ? "bg-brand-yellow/10 text-brand-yellow"
-                      : "text-brand-cream/80 hover:bg-brand-yellow/5 hover:text-brand-cream"
-                  }`}
-                >
-                  <span>
-                    {c.emoji} {c.name}
-                  </span>
-                  <span aria-hidden>›</span>
-                </Link>
-              ))}
+              {categories
+                .filter((c) => productsByCategory.has(c.slug))
+                .map((c) => (
+                  <Link
+                    key={c.slug}
+                    href={`/productos?categoria=${c.slug}`}
+                    onMouseEnter={() => setActiveCategory(c.slug)}
+                    onFocus={() => setActiveCategory(c.slug)}
+                    onClick={close}
+                    className={`flex items-center justify-between gap-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
+                      activeCategory === c.slug
+                        ? "bg-brand-yellow/10 text-brand-yellow"
+                        : "text-brand-cream/80 hover:bg-brand-yellow/5 hover:text-brand-cream"
+                    }`}
+                  >
+                    <span>
+                      {c.emoji} {c.name}
+                    </span>
+                    <span aria-hidden>›</span>
+                  </Link>
+                ))}
             </div>
 
             <div className="flex-1 p-5">
@@ -115,7 +121,7 @@ export default function CategoryMegaMenu({ products }: { products: Product[] }) 
                       {activeProducts.map((p) => (
                         <li key={p.id}>
                           <Link
-                            href={`/productos?categoria=${activeCategoryData.slug}&buscar=${encodeURIComponent(p.name)}`}
+                            href={`/productos/${p.slug}`}
                             onClick={close}
                             className="text-sm text-brand-cream/70 hover:text-brand-yellow"
                           >

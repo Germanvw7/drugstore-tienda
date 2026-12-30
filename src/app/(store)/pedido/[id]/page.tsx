@@ -1,9 +1,22 @@
 import Link from "next/link";
+import AutoRefresh from "@/components/AutoRefresh";
+import OrderTracking from "@/components/OrderTracking";
 import { notFound } from "next/navigation";
-import { getOrder, setOrderPaymentId, setOrderPaymentStatus } from "@/lib/orders";
-import { formatCurrency } from "@/lib/price";
+import { getOrder } from "@/lib/orders";
+import { syncPayment } from "@/lib/payments";
+import {
+  cashSummary,
+  formatCurrency,
+  pricingNote,
+  netTotal,
+} from "@/lib/price";
+import { formatWanted } from "@/lib/business-day";
+import { storeAddress } from "@/data/stores";
 import { storeInfo } from "@/data/store-info";
-import { substitutionPolicyLabel } from "@/lib/order-labels";
+import {
+  substitutionPolicyLabel,
+  substitutionPolicyShortLabel,
+} from "@/lib/order-labels";
 
 const paymentStatusLabel: Record<string, string> = {
   paid: "Pagado ✅",
@@ -23,6 +36,11 @@ const paymentMethodLabel: Record<string, string> = {
   transferencia: "Transferencia bancaria",
 };
 
+const preparationNote: Record<string, string> = {
+  falta: "no había",
+  reemplazado: "va uno similar",
+};
+
 export default async function OrderPage({
   params,
   searchParams,
@@ -31,12 +49,10 @@ export default async function OrderPage({
   searchParams: Promise<{
     payment_id?: string;
     collection_id?: string;
-    status?: string;
-    collection_status?: string;
   }>;
 }) {
   const { id } = await params;
-  let order = getOrder(id);
+  let order = await getOrder(id);
 
   if (!order) {
     notFound();
@@ -44,22 +60,27 @@ export default async function OrderPage({
 
   // Respaldo para cuando el webhook de Mercado Pago no llega (por ejemplo,
   // en desarrollo local, donde MP no puede alcanzar localhost): al volver
-  // de pagar, la propia URL de redirección trae el payment_id y el estado.
+  // de pagar, la propia URL de redirección trae el payment_id.
   if (order.paymentMethod === "mercadopago" && !order.mpPaymentId) {
     const sp = await searchParams;
     const paymentId = sp.payment_id ?? sp.collection_id;
-    const mpStatus = sp.status ?? sp.collection_status;
     if (paymentId) {
-      setOrderPaymentId(order.id, paymentId);
-      if (order.paymentStatus === "pending" && mpStatus) {
-        if (mpStatus === "approved") setOrderPaymentStatus(order.id, "paid");
-        else if (mpStatus === "rejected")
-          setOrderPaymentStatus(order.id, "failed");
-      }
-      order = getOrder(id);
+      // La dirección la puede escribir cualquiera: el estado se le pregunta a
+      // Mercado Pago, nunca se toma de ahí.
+      await syncPayment(paymentId, order.id).catch((err) =>
+        console.error("No se pudo consultar el pago", err)
+      );
+      order = await getOrder(id);
       if (!order) notFound();
     }
   }
+
+  // Mientras se arma, lo que falta todavía puede cambiar.
+  const prepared = ["listo", "en_camino", "entregado"].includes(order.status);
+  const missing = prepared ? order.missingAmount : 0;
+
+  const { preparation } = order;
+  const mark = (productId: string) => preparation[productId] ?? "";
 
   const whatsappMessage = encodeURIComponent(
     `Hola! Quería confirmar mi pedido #${order.id}.`
@@ -77,22 +98,33 @@ export default async function OrderPage({
           {paymentMethodLabel[order.paymentMethod]}
         </p>
 
+        {order.status !== "entregado" && order.status !== "cancelado" && (
+          <AutoRefresh />
+        )}
+        <OrderTracking order={order} />
+
         <div className="mt-6 border-t border-brand-yellow/10 pt-4">
           <h2 className="font-display font-bold text-brand-cream">
             {deliveryLabel[order.deliveryMethod]}
           </h2>
+          {order.wantedAt && (
+            <p className="text-sm font-semibold text-brand-yellow">
+              Para {formatWanted(order.wantedAt)}
+            </p>
+          )}
           {order.address && (
             <p className="text-sm text-brand-cream/70">{order.address}</p>
           )}
-          {order.deliveryMethod === "retiro" && (
-            <p className="text-sm text-brand-cream/70">{storeInfo.address}</p>
+          {order.storeId && (
+            <p className="text-sm text-brand-cream/70">
+              {order.deliveryMethod === "retiro" ? "" : "Sale del local de "}
+              {storeAddress(order.storeId)}
+            </p>
           )}
         </div>
 
         <div className="mt-6 border-t border-brand-yellow/10 pt-4">
-          <h2 className="font-display font-bold text-brand-cream">
-            Detalle
-          </h2>
+          <h2 className="font-display font-bold text-brand-cream">Detalle</h2>
           <ul className="mt-2 flex flex-col gap-2 text-sm">
             {order.items.map((item) => (
               <li key={item.productId} className="flex justify-between gap-2">
@@ -104,9 +136,19 @@ export default async function OrderPage({
                   }
                 >
                   {item.quantity}× {item.name}
-                  {item.pricingMode === "wholesale" && (
+                  {pricingNote(item) && (
                     <span className="ml-1 text-xs text-brand-yellow">
-                      (mayorista)
+                      ({pricingNote(item)})
+                    </span>
+                  )}
+                  {prepared && preparationNote[mark(item.productId)] && (
+                    <span className="ml-1 text-xs text-brand-yellow">
+                      ({preparationNote[mark(item.productId)]})
+                    </span>
+                  )}
+                  {item.ifMissing && (
+                    <span className="block text-xs text-brand-cream/60">
+                      Si falta: {substitutionPolicyShortLabel[item.ifMissing]}
                     </span>
                   )}
                   {item.refunded && (
@@ -126,6 +168,12 @@ export default async function OrderPage({
               <span>Subtotal</span>
               <span>{formatCurrency(order.subtotal)}</span>
             </div>
+            {order.discount && (
+              <p className="text-green-400 light:text-green-700">
+                Cupón {order.couponCode}: {formatCurrency(order.discount)}{" "}
+                menos, ya descontado.
+              </p>
+            )}
             <div className="flex justify-between text-brand-cream/70">
               <span>Envío</span>
               <span>
@@ -138,6 +186,23 @@ export default async function OrderPage({
               <span>Total</span>
               <span>{formatCurrency(order.total)}</span>
             </div>
+            {missing > 0 && (
+              <>
+                <div className="flex justify-between text-brand-cream/80">
+                  <span>No había</span>
+                  <span>−{formatCurrency(missing)}</span>
+                </div>
+                <div className="flex justify-between font-semibold text-brand-cream">
+                  <span>Vas a pagar</span>
+                  <span>{formatCurrency(netTotal(order))}</span>
+                </div>
+              </>
+            )}
+            {order.cashWith !== undefined && (
+              <p className="text-brand-cream/80">
+                {cashSummary({ ...order, missingAmount: missing })}
+              </p>
+            )}
             {order.refundedAmount > 0 && (
               <>
                 <div className="flex justify-between text-green-400 light:text-green-700">
@@ -146,7 +211,7 @@ export default async function OrderPage({
                 </div>
                 <div className="flex justify-between font-semibold text-brand-cream">
                   <span>Total pagado</span>
-                  <span>{formatCurrency(order.total - order.refundedAmount)}</span>
+                  <span>{formatCurrency(netTotal(order))}</span>
                 </div>
               </>
             )}
@@ -172,10 +237,10 @@ export default async function OrderPage({
             Avisar por WhatsApp
           </a>
           <Link
-            href="/productos"
+            href="/mis-pedidos"
             className="flex-1 rounded-full border border-brand-yellow/30 py-3 text-center font-display font-bold text-brand-cream hover:border-brand-yellow"
           >
-            Seguir comprando
+            Ver mis pedidos
           </Link>
         </div>
       </div>

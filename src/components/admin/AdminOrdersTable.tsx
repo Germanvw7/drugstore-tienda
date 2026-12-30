@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { Order } from "@/types";
-import { formatCurrency } from "@/lib/price";
+import { storeAddress } from "@/data/stores";
+import { formatDateTime, formatWanted } from "@/lib/business-day";
+import { formatCurrency, netTotal } from "@/lib/price";
 import {
   orderStatusLabel,
   paymentMethodLabel,
@@ -11,19 +13,11 @@ import {
   substitutionPolicyShortLabel,
 } from "@/lib/order-labels";
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString("es-AR", {
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
 const statusBadgeClass: Record<string, string> = {
   nuevo: "bg-blue-500/15 text-blue-400 light:text-blue-700",
   en_preparacion: "bg-yellow-500/15 text-yellow-400 light:text-yellow-700",
   listo: "bg-purple-500/15 text-purple-400 light:text-purple-700",
+  en_camino: "bg-orange-500/15 text-orange-400 light:text-orange-700",
   entregado: "bg-green-500/15 text-green-400 light:text-green-700",
   cancelado: "bg-red-500/15 text-red-400 light:text-red-700",
 };
@@ -42,19 +36,14 @@ const substitutionIcon: Record<string, string> = {
 };
 
 export default function AdminOrdersTable({ orders }: { orders: Order[] }) {
-  if (orders.length === 0) {
-    return (
-      <p className="mt-8 text-brand-cream/60">Todavía no hay pedidos.</p>
-    );
-  }
-
   return (
     <div className="mt-6 scrollbar-thin overflow-x-auto rounded-2xl border border-brand-yellow/15">
-      <table className="w-full min-w-[980px] text-left text-sm">
-        <thead className="bg-brand-black-soft text-brand-cream/60">
+      <table className="w-full max-md:block md:min-w-[1100px] text-left text-sm">
+        <thead className="max-md:hidden bg-brand-black-soft text-brand-cream/60">
           <tr>
             <th className="px-4 py-3 font-semibold">Fecha</th>
             <th className="px-4 py-3 font-semibold">Cliente</th>
+            <th className="px-4 py-3 font-semibold">Local</th>
             <th className="px-4 py-3 font-semibold">Entrega</th>
             <th className="px-4 py-3 font-semibold">Pago</th>
             <th className="px-4 py-3 font-semibold">Total</th>
@@ -63,13 +52,16 @@ export default function AdminOrdersTable({ orders }: { orders: Order[] }) {
             <th className="px-4 py-3 font-semibold"></th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="max-md:block">
           {orders.map((order) => (
-            <tr key={order.id} className="border-t border-brand-yellow/10">
-              <td className="px-4 py-3 text-brand-cream/70">
-                {formatDate(order.createdAt)}
+            <tr
+              key={order.id}
+              className="border-t border-brand-yellow/10 max-md:flex max-md:flex-wrap max-md:items-center max-md:py-3"
+            >
+              <td className="px-4 py-3 max-md:py-1 text-brand-cream/70">
+                {formatDateTime(order.createdAt)}
               </td>
-              <td className="px-4 py-3">
+              <td className="px-4 py-3 max-md:py-1">
                 <p className="font-semibold text-brand-cream">
                   {order.customerName}
                 </p>
@@ -77,10 +69,18 @@ export default function AdminOrdersTable({ orders }: { orders: Order[] }) {
                   {order.customerPhone}
                 </p>
               </td>
-              <td className="px-4 py-3 text-brand-cream/70">
-                {deliveryLabel[order.deliveryMethod]}
+              <td className="px-4 py-3 max-md:py-1 text-brand-cream/70">
+                {order.storeId ? storeAddress(order.storeId) : "—"}
               </td>
-              <td className="px-4 py-3">
+              <td className="px-4 py-3 max-md:py-1 text-brand-cream/70">
+                {deliveryLabel[order.deliveryMethod]}
+                {order.wantedAt && (
+                  <span className="block font-semibold text-brand-yellow">
+                    Para {formatWanted(order.wantedAt)}
+                  </span>
+                )}
+              </td>
+              <td className="px-4 py-3 max-md:py-1">
                 <p className="text-brand-cream/70">
                   {paymentMethodLabel[order.paymentMethod]}
                 </p>
@@ -90,21 +90,21 @@ export default function AdminOrdersTable({ orders }: { orders: Order[] }) {
                   {paymentStatusLabel[order.paymentStatus]}
                 </span>
               </td>
-              <td className="px-4 py-3 font-semibold text-brand-yellow">
-                {formatCurrency(order.total)}
+              <td className="px-4 py-3 max-md:py-1 font-semibold text-brand-yellow">
+                {formatCurrency(netTotal(order))}
               </td>
-              <td className="px-4 py-3 text-brand-cream/70">
+              <td className="px-4 py-3 max-md:py-1 text-brand-cream/70">
                 {substitutionIcon[order.substitutionPolicy]}{" "}
                 {substitutionPolicyShortLabel[order.substitutionPolicy]}
               </td>
-              <td className="px-4 py-3">
+              <td className="px-4 py-3 max-md:py-1">
                 <span
                   className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold ${statusBadgeClass[order.status]}`}
                 >
                   {orderStatusLabel[order.status]}
                 </span>
               </td>
-              <td className="px-4 py-3">
+              <td className="px-4 py-3 max-md:py-1">
                 <Link
                   href={`/admin/pedidos/${order.id}`}
                   className="text-brand-yellow hover:underline"

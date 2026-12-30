@@ -9,20 +9,23 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "better-sqlite3": "^13.0.3",
+    "@libsql/client": "^0.18.0",
+    "barcode-detector": "^3.2.6",
     "mercadopago": "^3.6.1",
     "nanoid": "^6.0.1",
     "next": "16.3.6",
     "react": "19.2.8",
     "react-dom": "19.2.8",
-    "zustand": "^5.0.15"
+    "web-push": "^4.0.0",
+    "zustand": "^5.0.15",
+    "zxing-wasm": "^3.1.9"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
-    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/web-push": "^3.6.4",
     "eslint": "^9",
     "eslint-config-next": "16.3.6",
     "tailwindcss": "^4",

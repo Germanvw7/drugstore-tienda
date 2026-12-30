@@ -1,14 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { getOrder, setOrderPaymentStatus, setOrderStatus } from "@/lib/orders";
+import { orderStatusOrder } from "@/lib/order-labels";
+import { notifyOrder } from "@/lib/push";
 import { OrderStatus, PaymentStatus } from "@/types";
 
-const VALID_STATUSES: OrderStatus[] = [
-  "nuevo",
-  "en_preparacion",
-  "listo",
-  "entregado",
-  "cancelado",
-];
 const VALID_PAYMENT_STATUSES: PaymentStatus[] = [
   "pending",
   "paid",
@@ -21,7 +16,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const order = getOrder(id);
+  const order = await getOrder(id);
   if (!order) {
     return NextResponse.json({ error: "No encontrado." }, { status: 404 });
   }
@@ -33,7 +28,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const order = getOrder(id);
+  const order = await getOrder(id);
   if (!order) {
     return NextResponse.json({ error: "No encontrado." }, { status: 404 });
   }
@@ -49,10 +44,13 @@ export async function PATCH(
   };
 
   if (status !== undefined) {
-    if (!VALID_STATUSES.includes(status as OrderStatus)) {
+    if (
+      !orderStatusOrder.includes(status as OrderStatus) ||
+      (status === "en_camino" && order.deliveryMethod !== "envio")
+    ) {
       return NextResponse.json({ error: "Estado inválido." }, { status: 400 });
     }
-    setOrderStatus(id, status as OrderStatus);
+    await setOrderStatus(id, status as OrderStatus);
   }
 
   if (paymentStatus !== undefined) {
@@ -62,8 +60,10 @@ export async function PATCH(
         { status: 400 }
       );
     }
-    setOrderPaymentStatus(id, paymentStatus as PaymentStatus);
+    await setOrderPaymentStatus(id, paymentStatus as PaymentStatus);
+    // Un pago de Mercado Pago confirmado a mano también habilita el pedido.
+    if (paymentStatus === "paid") after(() => notifyOrder(id));
   }
 
-  return NextResponse.json({ order: getOrder(id) });
+  return NextResponse.json({ order: await getOrder(id) });
 }

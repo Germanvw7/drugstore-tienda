@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getPayment } from "@/lib/mercadopago";
-import { setOrderPaymentId, setOrderPaymentStatus } from "@/lib/orders";
+import { syncPayment } from "@/lib/payments";
 
 // Mercado Pago llama a esta URL cuando cambia el estado de un pago. Solo
 // funciona si el sitio es accesible públicamente por HTTPS (no en
@@ -20,22 +19,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const payment = await getPayment(paymentId);
-
-    // Al crear la preferencia seteamos external_reference = id del pedido.
-    const orderId = payment.external_reference;
-    if (orderId) {
-      const status =
-        payment.status === "approved"
-          ? "paid"
-          : payment.status === "rejected"
-            ? "failed"
-            : "pending";
-      setOrderPaymentStatus(orderId, status);
-      if (payment.id) {
-        setOrderPaymentId(orderId, String(payment.id));
-      }
-    }
+    await syncPayment(String(paymentId));
   } catch (err) {
     console.error("Error procesando webhook de Mercado Pago", err);
   }

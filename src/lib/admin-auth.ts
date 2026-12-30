@@ -44,9 +44,10 @@ export function checkAdminPassword(password: string): boolean {
   return Boolean(expected) && password === expected;
 }
 
-export async function createSessionToken(): Promise<string> {
+/** `subject` dice de quién es; vacío es la clave principal. */
+export async function createSessionToken(subject = ""): Promise<string> {
   const exp = Date.now() + SESSION_DURATION_MS;
-  const payload = String(exp);
+  const payload = subject ? `${exp}:${subject}` : String(exp);
   const key = await getKey();
   const signature = await crypto.subtle.sign(
     "HMAC",
@@ -56,15 +57,16 @@ export async function createSessionToken(): Promise<string> {
   return `${payload}.${toHex(signature)}`;
 }
 
-export async function isValidSessionToken(
+/** De quién es la sesión, o null si no vale. */
+export async function readSessionToken(
   token: string | undefined | null
-): Promise<boolean> {
-  if (!token) return false;
+): Promise<string | null> {
+  if (!token) return null;
   const [payload, signatureHex] = token.split(".");
-  if (!payload || !signatureHex) return false;
+  if (!payload || !signatureHex) return null;
 
   const signatureBytes = fromHex(signatureHex);
-  if (!signatureBytes) return false;
+  if (!signatureBytes) return null;
 
   try {
     const key = await getKey();
@@ -74,11 +76,11 @@ export async function isValidSessionToken(
       signatureBytes as BufferSource,
       new TextEncoder().encode(payload)
     );
-    if (!valid) return false;
+    if (!valid) return null;
   } catch {
-    return false;
+    return null;
   }
 
-  const exp = Number(payload);
-  return Number.isFinite(exp) && Date.now() < exp;
+  const [exp, ...subject] = payload.split(":");
+  return Date.now() < Number(exp) ? subject.join(":") : null;
 }

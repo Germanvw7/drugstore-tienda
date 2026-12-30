@@ -11,7 +11,7 @@ export default function Logo({ className = "" }: { className?: string }) {
         <span className="font-display font-extrabold text-xl tracking-wide text-brand-yellow">
           {storeInfo.name.toUpperCase()}
         </span>
-        <span className="text-[10px] uppercase tracking-[0.2em] text-brand-cream/70">
+        <span className="whitespace-nowrap text-[10px] uppercase tracking-[0.08em] sm:tracking-[0.2em] text-brand-cream/70">
           {storeInfo.tagline}
         </span>
       </span>
